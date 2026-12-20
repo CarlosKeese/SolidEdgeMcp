@@ -2,7 +2,7 @@
 
 Servidor MCP (stdio) para o Solid Edge: ferramentas nativas por COM, de fora do processo, mais as do add-in
 AutoEDM quando a ponte dele está ligada. Uso e ferramentas: `README.md`. Plano e fases:
-`E:\Code\AutoEDM\docs\PLANO_MCP_SEPARADO.md`.
+`E:\Code\AutoEDM\docs\PLANO_MCP_SEPARADO.md`. Próximo: guia própria na ribbon, `docs/PLANO_GUIA_MCP.md`.
 
 ## Compilar e testar
 - `build.cmd` (csc do Windows, gera `bin\SolidEdgeMcp.exe`) ou `dotnet build SolidEdgeMcp.csproj -c Release`.

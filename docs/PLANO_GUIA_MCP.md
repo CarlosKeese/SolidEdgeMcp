@@ -1,0 +1,153 @@
+# Plano: guia MCP própria no Solid Edge
+
+> **Estado (2026-12-20):** aprovado pelo Carlos. Fase 1 concluída: medida no SE, add-ins de teste removidos. Próxima: fase 2.
+> Nenhum código dos produtos mudou.
+> Continua o `PLANO_MCP_SEPARADO.md` do repositório AutoEDM, que separou o servidor (fases 1 a 4, concluídas).
+
+## Objetivo
+
+O `SolidEdgeMcp` vira um produto inteiro: repositório próprio no GitHub que, ao ser instalado, cria a guia **MCP** na
+ribbon do Solid Edge. Ele usa o AutoEDM quando existe, e a guia do AutoEDM deixa de ter botões de MCP.
+
+| Instalado | Resultado |
+|---|---|
+| Só o MCP | Guia MCP e ferramentas nativas |
+| Só o AutoEDM | Nada de MCP na ribbon; nenhum agente executa ferramenta dele |
+| Os dois | Guia MCP, ferramentas nativas e as do AutoEDM, com uma trava só |
+
+## Ponto de partida
+
+- O servidor (`SolidEdgeMcp.exe`) já é separado e conversa com o AutoEDM pelo pipe `AutoEDM.Bridge.v1`.
+- Os cinco botões (Ligar ponte, Status, Liberar escrita, Somente leitura, Desligar) e o modo ficam no add-in do AutoEDM
+  (`McpBridgeHost.cs`, `ElectrodeRibbon.cs`, ids 19 a 23).
+- Sem o AutoEDM não existe trava na ribbon: só `SE_MCP_MODE` decide.
+- `McpAutoStart` e `McpAutoWrite` ficam no `config.json` do AutoEDM. Nesta máquina os dois estão ligados.
+
+## Desenho proposto
+
+```
+Claude ──stdio── SolidEdgeMcp.exe ──COM── Solid Edge
+                   │                        ├─ add-in MCP (novo): guia, estado e trava
+                   ├──pipe "estado"─────────┘        ▲ lê o estado
+                   └──pipe "AutoEDM.Bridge.v1"── add-in AutoEDM: ferramentas
+```
+
+1. **O add-in MCP é o dono do estado:** desligado, somente leitura ou escrita. Nasce em somente leitura ou desligado,
+   e só clique do usuário (ou a configuração dele) muda.
+2. **O servidor pergunta o estado ao add-in MCP** por um pipe próprio, que só informa. Não há pedido que libere a escrita.
+3. **O AutoEDM pergunta o estado ao add-in MCP, dentro do Solid Edge,** a cada ferramenta. É ele quem recusa, como hoje:
+   não basta o servidor dizer que está liberado.
+4. **As ferramentas do AutoEDM ficam no AutoEDM,** com o pipe e o contrato v1 atuais. O pipe dele passa a ouvir sempre,
+   mas recusa qualquer ferramenta, até de leitura, sem add-in MCP ligado. Assim a ordem de carga dos add-ins não importa.
+
+Foi considerado passar as chamadas do AutoEDM por dentro do add-in MCP e acabar com o segundo pipe. Fica fora por ora:
+obrigaria a refazer progresso, catálogo com diálogo aberto e espera pela thread do SE, que já funcionam e têm testes.
+
+### Regras da trava
+
+| Situação | Leitura | Escrita |
+|---|---|---|
+| Guia em "escrita liberada" | sim | sim, se `SE_MCP_MODE=write` |
+| Guia em "somente leitura" | sim | não |
+| Guia em "desligado" | não | não |
+| Add-in MCP não carregado ou não instalado | nativas sim, AutoEDM não | não |
+| Estado sem resposta ou ilegível | nativas sim, AutoEDM não | não |
+
+Muda em relação a hoje: "desligado" passa a barrar também as leituras nativas, e sem o add-in a escrita nativa deixa
+de depender só de `SE_MCP_MODE`.
+
+## Fases
+
+### 1. ✅ Provar a conversa entre add-ins (sem mexer nos produtos)
+
+Um add-in mínimo de teste, com uma guia e um botão. Responder no SE:
+
+- O AutoEDM consegue ler um objeto publicado por outro add-in? A API tem `AddIn.Object` (leitura e gravação, dispid 6 no
+  SE 2026), mas o comportamento **não foi medido**. Se não servir, o AutoEDM lê o mesmo pipe de estado do servidor.
+- Vale nas duas ordens de carga, e com um add-in desligado no gerenciador durante a sessão?
+- Com que base fazer o add-in: o contrato COM direto ou a biblioteca que o AutoEDM usa? Duas versões da mesma
+  biblioteca no processo do SE podem conflitar.
+
+Pronto quando: as três respostas estiverem medidas e anotadas aqui, e o add-in de teste removido.
+
+#### Medido em 2026-12-20 (SE 2026, 226.00.11.04)
+
+Dois add-ins de teste, cada um publicando um estado só de leitura em `AddIn.Object` e lendo o do outro a cada segundo,
+com o AutoEDM carregado junto.
+
+- **`AddIn.Object` serve.** Leitura em menos de 1 ms, na thread do SE, nos dois sentidos.
+- **Ordem de carga não importa.** Quem carrega primeiro lê `null` e, depois que o outro conecta, lê o valor. Tratar `null`
+  como desligado.
+- **Guia própria e clique:** as duas guias apareceram, e o clique em cada uma mudou o estado que a outra leu na volta
+  seguinte do relógio (até 0,5 s).
+- **Desligar com o SE aberto** (`AddIn.Connect = false`): `Connect` e `Object` passam na hora a `false` e `null`. O objeto
+  guardado de antes dá erro, porque o domínio do add-in foi descarregado. Ler de novo a cada pedido e nunca guardar.
+  Religar volta sozinho.
+- **Base do add-in: `SolidEdge.Community.AddIn` 219.0.0,** a mesma do AutoEDM. Ela roda cada add-in num domínio próprio
+  (medidos 2 e 3, e cada um com a sua cópia da biblioteca); conviveu com o AutoEDM sem conflito.
+- **De fora do processo também se lê,** em 0,5 a 1,6 ms. Gravar `Modo` é recusado (`DISP_E_MEMBERNOTFOUND`).
+- **Furo: `AddIn.Object` pode ser trocado por outro programa.** Um processo de fora pôs um objeto falso com "escrita", e o
+  outro add-in leu "escrita". O `se_call` não abre esse caminho em somente leitura, porque gravar já exige a trava aberta.
+  Um programa do próprio usuário abre, mas ele também poderia comandar o SE direto, sem passar pelo MCP.
+
+### 2. Add-in MCP com a guia, ao lado do que existe
+
+- Projeto novo neste repositório, com guia, ícones, estado, log próprio e configuração própria de início automático.
+- Pipe de estado, só de leitura. O servidor passa a seguir a tabela da trava. (O servidor também conseguiria ler o
+  `AddIn.Object` por COM, mas essa leitura depende da thread do SE, que fica presa com uma caixa de diálogo aberta.)
+- Recusar estado que venha de outro processo. Candidato: `IClientSecurity`, que o objeto de fora do processo tem; falta
+  medir que o objeto legítimo, lido dentro do SE, não tem.
+- O AutoEDM não muda. Enquanto os dois grupos de botões existirem, vale o **mais restritivo**: ferramenta dele precisa das
+  duas liberações.
+
+Pronto quando: testes automáticos cobrirem todas as linhas da tabela, e no SE o MCP sozinho ligar, liberar, voltar a
+somente leitura e desligar.
+
+### 3. O AutoEDM passa a obedecer à guia MCP
+
+- O modo do `SeToolRunner` vem do add-in MCP; sem resposta, recusa.
+- Saem os cinco botões, o `McpAutoStart` e o `McpAutoWrite`. README, manual, ribbon e grafo do AutoEDM atualizados.
+
+Pronto quando: as três combinações da tabela do objetivo forem testadas no SE, mais estas:
+
+| AutoEDM | MCP | Esperado |
+|---|---|---|
+| antigo | novo | funciona, exigindo as duas liberações |
+| novo | 1.3.1 (sem guia) | AutoEDM recusa e explica que falta atualizar o MCP |
+
+### 4. Instalador
+
+- Um instalador só: servidor, add-in (registro por usuário, sem administrador) e conexão com o Claude. Desinstalador junto.
+- Exige o Solid Edge fechado; avisa e para se estiver aberto.
+- Resolver a atualização da extensão do Claude, hoje feita trocando o `.exe` à mão.
+
+Pronto quando: instalar, atualizar e desinstalar funcionarem numa conta do Windows que nunca teve o projeto.
+
+### 5. GitHub
+
+- Antes: conferir arquivos **e histórico** atrás de nomes de servidor, caminhos, clientes e códigos de molde.
+- Definir se será público ou privado; README de instalação, licença, checagem automática de build e testes, primeira versão.
+
+## Cuidados
+
+- **A trava não pode ser aberta pelo agente.** O objeto publicado para outros add-ins só pode ter leitura do estado: o
+  `se_call` alcança objetos COM do SE, e um método "liberar" ali seria um atalho. Vira teste.
+- **Carga preguiçosa:** o SE só carrega add-ins quando o primeiro documento abre. Com o SE vazio não há guia, e criar a
+  primeira peça pelo agente será recusado. A mensagem precisa dizer para abrir um documento.
+- **Dois Solid Edge abertos:** o servidor pode estar ligado a um e o pipe pertencer ao outro. Comparar o processo do pipe
+  com o do SE conectado; diferente, recusa a escrita.
+- **Pipe falso:** com o add-in fora, outro programa poderia usar o nome do pipe de estado. A mesma conferência de processo
+  resolve.
+- **`McpAutoWrite`:** a escolha não migra sozinha. Começar com a escrita liberada é decisão a refazer na guia nova.
+- **Instalar a partir do app do Claude** pode gravar registro e pastas numa cópia que só o app enxerga. O instalador do
+  add-in deve ser rodado pelo usuário num terminal, e conferido lá.
+- **Mod `ponte-autoedm`** (repositório `claude_mods`) lê o estado da ponte atual; conferir na fase 3.
+
+## Decisões em aberto
+
+| Pergunta | Recomendação |
+|---|---|
+| "Desligar" barra também a leitura nativa? | Sim: o botão passa a significar o que diz |
+| Manter `SE_MCP_MODE`, além da guia? | Sim, até a fase 4; depois avaliar se duas chaves ainda ajudam |
+| Nome da guia | "MCP" |
+| Repositório público ou privado? | Começar privado e abrir depois da revisão da fase 5 |
