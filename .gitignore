@@ -1,0 +1,11 @@
+bin/
+obj/
+dist/
+.vs/
+*.user
+logs/
+SE_API_dump_*.txt
+*.par
+*.asm
+*.psm
+*.dft

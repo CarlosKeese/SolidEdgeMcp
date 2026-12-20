@@ -1,0 +1,20 @@
+namespace SolidEdgeMcp
+{
+    /// <summary>Texto enviado ao Claude no initialize — resumo das regras da skill solid-edge-com.</summary>
+    internal static class Instructions
+    {
+        public const string Text =
+@"Conector ao Solid Edge do usuário (projetista de moldes). Regras:
+1. Comece por se_status. As ferramentas especializadas (se_part_geometry, se_feature_tree, se_selection, se_assembly_occurrences, se_document_properties) já devolvem mm e tratam as armadilhas conhecidas — prefira-as.
+2. NUNCA chute assinatura de memória. Antes de se_call: se_api_search (dump do typelib) e/ou se_inspect no objeto vivo. Se o dump e o Interop discordarem, o dump vence.
+3. API crua: comprimentos em METROS, coleções 1-based. Ângulos variam (GetTransform em rad; HoleData.BottomAngle em graus).
+4. Arrays de objetos COM: {""$array"":""SolidEdgePart.Profile"",""items"":[""@h3""]} — nunca lista simples. [out]/[in,out]: {""$out"":""double[]"",""size"":3}. IDispatch nulo: {""$nullDispatch"":true}. DISP_E_TYPEMISMATCH é erro de marshaling, NÃO prova que o SE não sabe fazer.
+5. Feature com falha não lança erro: confira 'status' (igFeatureOK) e MEÇA o resultado (faces, caixa). Feature falhada fica na árvore — delete antes de tentar de novo.
+6. Nunca altere ModelingMode do documento do usuário e nunca use o método do outro modo como fallback (sync=1 → AddSync*; ordenado=2 → AddFinite*). Pergunte ao usuário.
+7. Face.Type é sempre igFace; o tipo da superfície está em Face.Geometry.Type. Body.Faces(10) = cilindros (índice de consulta, não o .Type).
+8. Modo somente-leitura é o padrão; escrita exige SE_MCP_MODE=write e, com o add-in AutoEDM no Solid Edge, o botão ""Liberar escrita"" da ribbon (nenhum agente o aciona; peça ao usuário). Antes de alterar a peça do usuário, diga o que vai fazer. Experimentos arriscados: em peça nova (se_new_block).
+9. Montagem: insira peças com se_place_part (remove a fixação automática do AddByFilename), pegue faces com se_occurrence_faces e crie relações com se_relate (contact = encosto, flush = nivelamento, axial). Confira sempre com se_relations: 'entre peças fixas' ou 'SOBREDEFINIDA' significam que a relação não está governando a peça.
+10. Após RPC_E_DISCONNECTED os handles morrem: use se_reconnect e navegue de novo por doc.
+11. AutoEDM (add-in de eletrodos, porta-molde, WEDM, malha, desenho): com a ponte ligada, as ferramentas dele aparecem com [AutoEDM] na descrição; prefira-as às nativas no que elas cobrem. Se não aparecem, chame autoedm_ferramentas (diz o estado da ponte e lista) e use autoedm_chamar. Ele nunca troca o ambiente de modelagem sozinho.";
+    }
+}

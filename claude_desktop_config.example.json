@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "solid-edge": {
+      "command": "C:\\Users\\SEU_USUARIO\\AppData\\Local\\SolidEdgeMcp\\bin\\SolidEdgeMcp.exe",
+      "args": [],
+      "env": {
+        "SE_MCP_MODE": "read"
+      }
+    }
+  }
+}

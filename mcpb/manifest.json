@@ -1,0 +1,142 @@
+{
+  "manifest_version": "0.3",
+  "name": "solid-edge",
+  "display_name": "Solid Edge",
+  "version": "1.2.0",
+  "description": "Conecta o Claude ao Solid Edge aberto no seu PC (COM): lê peças, montagens, features e seleção, explora a API ao vivo e, se liberado, cria geometria.",
+  "long_description": "Servidor MCP local em C# (.NET Framework 4.8, x64) que se conecta à instância do Solid Edge em execução pela Running Object Table. Segue as regras da skill solid-edge-com: OLE message filter, late binding por InvokeMember, parâmetros [out] by-ref, arrays SAFEARRAY(IDispatch) tipados e checagem de Status das features. Somente-leitura por padrão.",
+  "author": {
+    "name": "Carlos"
+  },
+  "server": {
+    "type": "binary",
+    "entry_point": "server/SolidEdgeMcp.exe",
+    "mcp_config": {
+      "command": "${__dirname}/server/SolidEdgeMcp.exe",
+      "args": [],
+      "env": {
+        "SE_MCP_MODE": "${user_config.allow_write}",
+        "SE_MCP_INTEROP": "${user_config.interop_path}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "se_status",
+      "description": "Conecta ao Solid Edge aberto e mostra versão, documentos e modo de modelagem"
+    },
+    {
+      "name": "se_reconnect",
+      "description": "Refaz a conexão e descarta handles"
+    },
+    {
+      "name": "se_document_properties",
+      "description": "Propriedades do documento ativo"
+    },
+    {
+      "name": "se_feature_tree",
+      "description": "Árvore de features com status"
+    },
+    {
+      "name": "se_part_geometry",
+      "description": "Caixa envolvente, faces por tipo e tabela de diâmetros (mm)"
+    },
+    {
+      "name": "se_selection",
+      "description": "Descreve a seleção atual do usuário"
+    },
+    {
+      "name": "se_assembly_occurrences",
+      "description": "Componentes da montagem com posição e lista por arquivo"
+    },
+    {
+      "name": "se_inspect",
+      "description": "Spy: membros, assinaturas e valores de um objeto COM vivo"
+    },
+    {
+      "name": "se_get",
+      "description": "Lê um caminho de propriedades"
+    },
+    {
+      "name": "se_call",
+      "description": "Chama método/propriedade com marshaling correto (by-ref, arrays tipados)"
+    },
+    {
+      "name": "se_api_dump",
+      "description": "Gera o dump cumulativo dos type libraries"
+    },
+    {
+      "name": "se_api_search",
+      "description": "Busca assinaturas e enums no dump"
+    },
+    {
+      "name": "se_hole_table",
+      "description": "Lê HOLES.TXT e bancos de furos do SE"
+    },
+    {
+      "name": "se_new_block",
+      "description": "Cria peça nova com bloco ou cilindro (escrita)"
+    },
+    {
+      "name": "se_save_copy_as",
+      "description": "Salva cópia do documento ativo (escrita)"
+    },
+    {
+      "name": "se_occurrence_faces",
+      "description": "Faces de uma ocorrência com ponto sobre a face em coordenadas da montagem"
+    },
+    {
+      "name": "se_relations",
+      "description": "Diagnóstico de relações e status das ocorrências"
+    },
+    {
+      "name": "se_place_part",
+      "description": "Insere peça na montagem sem a fixação automática (escrita)"
+    },
+    {
+      "name": "se_relate",
+      "description": "Cria encosto, nivelamento ou axial com verificação (escrita)"
+    },
+    {
+      "name": "se_unground",
+      "description": "Remove fixações automáticas, mantendo a peça-base (escrita)"
+    },
+    {
+      "name": "autoedm_ferramentas",
+      "description": "Lista as ferramentas do add-in AutoEDM e o estado da ponte"
+    },
+    {
+      "name": "autoedm_chamar",
+      "description": "Executa uma ferramenta do add-in AutoEDM"
+    }
+  ],
+  "tools_generated": true,
+  "keywords": [
+    "solid edge",
+    "cad",
+    "com",
+    "molde",
+    "siemens"
+  ],
+  "license": "MIT",
+  "compatibility": {
+    "platforms": [
+      "win32"
+    ]
+  },
+  "user_config": {
+    "allow_write": {
+      "type": "boolean",
+      "title": "Permitir alterações",
+      "description": "Libera ferramentas que criam/alteram documentos (se_new_block, se_save_copy_as, se_call com métodos de escrita). Com o add-in AutoEDM no Solid Edge, vale também o botão Liberar escrita da ribbon. Deixe desligado no começo.",
+      "default": false,
+      "required": false
+    },
+    "interop_path": {
+      "type": "file",
+      "title": "Interop.SolidEdge.dll (opcional)",
+      "description": "Caminho do Interop.SolidEdge.dll para arrays tipados. Se vazio, o conector procura ao lado do exe e no cache NuGet (~/.nuget/packages/interop.solidedge).",
+      "required": false
+    }
+  }
+}

@@ -1,0 +1,343 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using SolidEdgeMcp.AutoEdm;
+using SolidEdgeMcp.Com;
+
+namespace SolidEdgeMcp.Tools
+{
+    /// <summary>
+    /// Descoberta da API ao vivo — a regra da skill: NUNCA chutar assinatura de memória.
+    /// se_api_search/se_inspect primeiro, se_call depois.
+    /// </summary>
+    internal static class ExploreTools
+    {
+        private const string PathHelp = "Caminho a partir de app | doc (documento ativo) | sel (SelectSet) | hN (handle). Ex.: doc.Models.Item(1).Body, doc.RefPlanes.Item(1), h12.Geometry, sel.Item(1).";
+
+        /// <summary>Prefixos de métodos que só leem — liberados mesmo em modo somente-leitura.</summary>
+        private static readonly HashSet<string> NavMembers = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        { "Application", "Parent", "Document", "Documents", "ActiveDocument", "ActiveWindow", "Windows" };
+
+        public static IEnumerable<ToolDef> Defs()
+        {
+            yield return new ToolDef
+            {
+                Name = "se_inspect",
+                Title = "Inspecionar objeto (Spy)",
+                Description = "Mostra o tipo COM de um objeto ao vivo e TODOS os seus membros com assinatura completa (tipos, [out], [in,out], [opt]) e os valores das propriedades sem argumento. Coleções (Count+Item) mostram os primeiros itens. Use antes de qualquer se_call. " + PathHelp,
+                InputSchema = Schema.Object("path!", Schema.Str(PathHelp),
+                                            "values", Schema.Bool("Ler valores das propriedades sem argumento (padrão true)"),
+                                            "filter", Schema.Str("Regex para filtrar membros pelo nome (opcional)"),
+                                            "collectionPreview", Schema.Int("Quantos itens mostrar se for coleção (padrão 5)")),
+                Handler = Inspect
+            };
+            yield return new ToolDef
+            {
+                Name = "se_get",
+                Title = "Ler valor",
+                Description = "Avalia um caminho de propriedades e devolve o valor (objetos COM viram handles reutilizáveis). " + PathHelp + " Comprimentos vêm em METROS, como na API.",
+                InputSchema = Schema.Object("path!", Schema.Str(PathHelp)),
+                Handler = Get
+            };
+            yield return new ToolDef
+            {
+                Name = "se_call",
+                Title = "Chamar método/propriedade",
+                Description = "Chama um método (kind=method), lê propriedade indexada (kind=get) ou grava propriedade (kind=put) num objeto. "
+                    + "Em modo somente-leitura só são liberados get e métodos que começam com Get/Is/Has/Convert/Find/Item. "
+                    + "Argumentos: números, strings, true/false, \"@h5\" (handle), {\"$missing\":true} p/ [opt], {\"$nullDispatch\":true} p/ IDispatch nulo, "
+                    + "{\"$array\":\"SolidEdgeGeometry.Face\",\"items\":[\"@h3\"]} p/ SAFEARRAY(IDispatch), {\"$doubleArray\":[...]}, "
+                    + "{\"$out\":\"double[]\",\"size\":3} p/ [out]/[in,out] (by-ref, volta em outArgs), {\"$int\":2}/{\"$double\":1} p/ forçar tipo. "
+                    + "Se o retorno tiver .Status, o resultado informa igFeatureOK/igFeatureFailed — SE NÃO lança erro quando uma feature falha.",
+                InputSchema = Schema.Object("target!", Schema.Str(PathHelp),
+                                            "member!", Schema.Str("Nome do método ou propriedade"),
+                                            "kind", Schema.Enum("method (padrão) | get | put", "method", "get", "put"),
+                                            "args", Schema.Arr("Lista de argumentos (ver descrição). Para put: [valor].")),
+                Handler = Call
+            };
+            yield return new ToolDef
+            {
+                Name = "se_api_dump",
+                Title = "Gerar dump da API (SDK offline)",
+                Description = "Varre os type libraries do Solid Edge a partir de objetos vivos (aplicação, documento ativo, Models, Body, Face, Edge, RefPlanes, Constructions, Occurrences, seleção) e grava um arquivo CUMULATIVO com todas as interfaces, assinaturas e valores de enums. Rode uma vez por versão do SE (com uma peça aberta, e de novo com uma montagem para cobrir SolidEdgeAssembly).",
+                InputSchema = Schema.Object(),
+                Handler = a => ApiDump()
+            };
+            yield return new ToolDef
+            {
+                Name = "se_api_search",
+                Title = "Buscar na API",
+                Description = "Busca por regex no dump da API (assinaturas e enums). Ex.: 'FaceOffsets\\.AddEx', 'igQueryCylinder', 'enum FeaturePropertyConstants', 'Holes\\.AddSync'. Gera o dump automaticamente se ainda não existir.",
+                InputSchema = Schema.Object("pattern!", Schema.Str("Expressão regular (sem diferenciar maiúsculas)"),
+                                            "max", Schema.Int("Máximo de linhas (padrão 80)")),
+                Handler = ApiSearch
+            };
+            yield return new ToolDef
+            {
+                Name = "se_hole_table",
+                Title = "Tabela de furos/roscas do SE",
+                Description = "Lê os dados de furação instalados com o Solid Edge (HOLES.TXT e a pasta de bancos .xlsx por norma), localizados via Application.GetGlobalParameter. Dá as STRINGS exatas que a API aceita (ex.: tipo de rosca 'M6', não 'M6x1').",
+                InputSchema = Schema.Object("filter", Schema.Str("Texto a procurar nas linhas (ex.: 'M8')"),
+                                            "max", Schema.Int("Máximo de linhas (padrão 60)")),
+                Handler = HoleTable
+            };
+        }
+
+        // ------------------------------------------------------------------
+
+        private static object Inspect(Dictionary<string, object> a)
+        {
+            var path = Json.Str(a, "path", "app");
+            bool values = Json.Bool(a, "values", true);
+            int preview = Json.Int(a, "collectionPreview", 5);
+            var filter = Json.Str(a, "filter");
+            var re = string.IsNullOrEmpty(filter) ? null : new System.Text.RegularExpressions.Regex(filter, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+            var trail = new List<string>();
+            var obj = PathResolver.Resolve(path, trail);
+            if (obj == null) return new Dictionary<string, object> { { "path", path }, { "value", null }, { "trail", trail } };
+            if (!System.Runtime.InteropServices.Marshal.IsComObject(obj))
+                return new Dictionary<string, object> { { "path", path }, { "value", Values.ToJson(obj) }, { "note", "Não é objeto COM." } };
+
+            var r = new Dictionary<string, object>
+            {
+                { "path", path },
+                { "handle", Handles.Register(obj) },
+                { "comType", TypeInfoReader.TypeName(obj) },
+                { "typeLibrary", TypeInfoReader.LibName(obj) },
+            };
+
+            var members = TypeInfoReader.Members(obj);
+            if (members.Count == 0) r["note"] = "Sem type info via IDispatch — tente se_call direto ou inspecione o .Object/.Parent.";
+
+            var props = new Dictionary<string, object>();
+            var sigs = new List<string>();
+            foreach (var m in members.OrderBy(m => m.Name))
+            {
+                if (re != null && !re.IsMatch(m.Name)) continue;
+                sigs.Add(m.Signature);
+                if (!values || m.Kind != "get" || m.ParamCount != 0) continue;
+                if (NavMembers.Contains(m.Name)) { props[m.Name] = "(navegação — não expandido)"; continue; }
+                try { props[m.Name] = Values.ToJson(Se.Get(obj, m.Name), 50); }
+                catch (Exception ex) { props[m.Name] = "!! " + ComErrors.Describe(ex); }
+            }
+            if (values) r["values"] = props;
+            r["members"] = sigs;
+
+            // coleção?
+            var count = Se.TryGet(obj, "Count");
+            if (count != null && members.Any(m => m.Name == "Item"))
+            {
+                var items = new List<object>();
+                foreach (var it in Se.Items(obj, preview))
+                {
+                    var d = new Dictionary<string, object> { { "handle", Handles.Register(it) }, { "comType", TypeInfoReader.TypeName(it) } };
+                    var nm = Se.SafeStr(Se.TryGet(it, "Name")); if (nm != null) d["name"] = nm;
+                    items.Add(d);
+                }
+                r["collection"] = new Dictionary<string, object> { { "count", Values.ToJson(count) }, { "firstItems", items } };
+            }
+            r["trail"] = trail;
+
+            // alimenta o dump cumulativo de graça (discovery.md)
+            try
+            {
+                var dump = TypeInfoReader.DumpPath(Se.SafeStr(Se.TryGet(Se.App(), "Version")));
+                var added = TypeInfoReader.HarvestTypeLibs(new[] { obj }, dump);
+                if (added.Count > 0) r["apiDumpAdded"] = added;
+            }
+            catch (Exception ex) { Log.Warn("harvest: " + ex.Message); }
+            return r;
+        }
+
+        private static object Get(Dictionary<string, object> a)
+        {
+            var path = Json.Str(a, "path", "app");
+            var trail = new List<string>();
+            var v = PathResolver.Resolve(path, trail);
+            var r = new Dictionary<string, object> { { "path", path }, { "value", Values.ToJson(v) }, { "trail", trail } };
+            if (v != null && System.Runtime.InteropServices.Marshal.IsComObject(v))
+            {
+                var st = Se.Status(v);
+                if (st != null) r["status"] = Se.StatusName(st);
+            }
+            return r;
+        }
+
+        private static object Call(Dictionary<string, object> a)
+        {
+            var targetPath = Json.Str(a, "target");
+            var member = Json.Str(a, "member");
+            var kind = (Json.Str(a, "kind", "method") ?? "method").ToLowerInvariant();
+            if (string.IsNullOrEmpty(member)) throw new SeToolException("Informe 'member'.");
+
+            if (kind != "put" && kind != "get" && kind != "method") throw new SeToolException("kind deve ser method, get ou put.");
+            // A trava vem antes de tudo, inclusive do caminho do alvo.
+            if (kind == "put") WriteGate.Demand("gravar a propriedade '" + member + "'");
+            else if (kind == "method" && !ReadGuard.ReadsByName(member)) WriteGate.Demand("o método '" + member + "' (só Get*/Is*/Has*/Convert*/Find*/Item são de leitura); chamá-lo");
+
+            var notes = new List<string>();
+            bool[] byRef;
+            var args = ArgBuilder.Build(Json.Arr(a, "args"), out byRef, notes);
+            var target = PathResolver.Resolve(targetPath, null);
+
+            BindingFlags flags = kind == "put" ? BindingFlags.SetProperty
+                               : kind == "get" ? BindingFlags.GetProperty
+                               : BindingFlags.InvokeMethod;
+            if (kind == "get") ReadGuard.Check(target, member);
+
+            object ret;
+            try
+            {
+                Log.Info("se_call " + targetPath + "." + member + " [" + kind + "] args=" + args.Length);
+                ret = Se.Invoke(target, member, flags, args, byRef);
+            }
+            catch (Exception ex)
+            {
+                var sigs = TypeInfoReader.Members(target).Where(m => m.Name.Equals(member, StringComparison.OrdinalIgnoreCase)).Select(m => m.Signature).ToList();
+                var msg = ComErrors.Describe(ex);
+                if (sigs.Count > 0) msg += " | assinatura real: " + string.Join(" || ", sigs);
+                else msg += " | '" + member + "' NÃO está na type info de " + (TypeInfoReader.TypeName(target) ?? "?") + " — confira com se_inspect.";
+                if (notes.Count > 0) msg += " | notas: " + string.Join("; ", notes);
+                throw new SeToolException(msg);
+            }
+
+            var r = new Dictionary<string, object>
+            {
+                { "target", targetPath }, { "member", member }, { "kind", kind },
+                { "returned", Values.ToJson(ret) }
+            };
+            var outs = new Dictionary<string, object>();
+            for (int i = 0; i < args.Length; i++) if (byRef[i]) outs[i.ToString(CultureInfo.InvariantCulture)] = Values.ToJson(args[i]);
+            if (outs.Count > 0) r["outArgs"] = outs;
+            if (ret != null && System.Runtime.InteropServices.Marshal.IsComObject(ret))
+            {
+                var st = Se.Status(ret);
+                if (st != null)
+                {
+                    r["status"] = Se.StatusName(st);
+                    if (st == Se.IgFeatureFailed)
+                        r["warning"] = "A feature foi criada com FALHA e continua na árvore (o SE não desfaz). Delete-a (se_call <handle> Delete) antes de tentar de novo.";
+                }
+            }
+            if (notes.Count > 0) r["notes"] = notes;
+            return r;
+        }
+
+        private static object ApiDump()
+        {
+            var app = Se.App();
+            var version = Se.SafeStr(Se.TryGet(app, "Version"));
+            var path = TypeInfoReader.DumpPath(version);
+            var seeds = new List<object> { app };
+            var probed = new List<string> { "app" };
+            Action<string, object> add = (label, o) => { if (o != null) { seeds.Add(o); probed.Add(label); } };
+
+            object doc = null;
+            try { doc = Se.Get(app, "ActiveDocument"); } catch { }
+            if (doc != null)
+            {
+                add("doc", doc);
+                add("doc.SelectSet", Se.TryGet(doc, "SelectSet"));
+                if (Seh.IsAssembly(doc))
+                {
+                    var occs = Se.TryGet(doc, "Occurrences");
+                    add("doc.Occurrences", occs);
+                    add("doc.Occurrences.Item(1)", Se.Items(occs, 1).FirstOrDefault());
+                    add("doc.Relations3d", Se.TryGet(doc, "Relations3d"));
+                }
+                else
+                {
+                    var models = Se.TryGet(doc, "Models");
+                    add("doc.Models", models);
+                    var m1 = Se.Items(models, 1).FirstOrDefault();
+                    add("Models.Item(1)", m1);
+                    var body = Se.TryGet(m1, "Body");
+                    add("Body", body);
+                    var face = Se.Items(Se.TryMember(body, "Faces", 1), 1).FirstOrDefault();
+                    add("Face", face);
+                    add("Face.Geometry", Se.TryGet(face, "Geometry"));
+                    add("Edge", Se.Items(Se.TryMember(body, "Edges", 1), 1).FirstOrDefault());
+                    add("doc.RefPlanes", Se.TryGet(doc, "RefPlanes"));
+                    add("doc.Constructions", Se.TryGet(doc, "Constructions"));
+                    add("doc.ProfileSets", Se.TryGet(doc, "ProfileSets"));
+                    add("doc.HoleDataCollection", Se.TryGet(doc, "HoleDataCollection"));
+                }
+                foreach (var s in Se.Items(Se.TryGet(doc, "SelectSet"), 5)) add("seleção", s);
+            }
+            var added = TypeInfoReader.HarvestTypeLibs(seeds, path);
+            var lines = File.Exists(path) ? File.ReadLines(path).Where(l => l.StartsWith("##### LIB")).ToList() : new List<string>();
+            return new Dictionary<string, object>
+            {
+                { "file", path },
+                { "librariesAddedNow", added },
+                { "librariesInFile", lines },
+                { "seeds", probed },
+                { "tip", added.Count == 0 ? "Nada novo: tudo que esses objetos alcançam já está no arquivo. Abra uma montagem (ou selecione arestas/ocorrências) e rode de novo para cobrir outras libs." : "Use se_api_search para consultar." }
+            };
+        }
+
+        private static object ApiSearch(Dictionary<string, object> a)
+        {
+            var pattern = Json.Str(a, "pattern");
+            if (string.IsNullOrEmpty(pattern)) throw new SeToolException("Informe 'pattern'.");
+            int max = Json.Int(a, "max", 80);
+            var app = Se.App();
+            var path = TypeInfoReader.DumpPath(Se.SafeStr(Se.TryGet(app, "Version")));
+            object dumpInfo = null;
+            if (!File.Exists(path)) dumpInfo = ApiDump();
+            var hits = TypeInfoReader.Search(path, pattern, max);
+            var r = new Dictionary<string, object> { { "file", path }, { "pattern", pattern }, { "hits", hits } };
+            if (hits.Count == 0)
+                r["tip"] = "Sem resultado. O membro pode estar numa lib ainda não varrida (rode se_api_dump com outro tipo de documento aberto) ou só existir no objeto vivo — confira com se_inspect.";
+            if (dumpInfo != null) r["dumpGenerated"] = dumpInfo;
+            return r;
+        }
+
+        private static object HoleTable(Dictionary<string, object> a)
+        {
+            var filter = Json.Str(a, "filter");
+            int max = Json.Int(a, "max", 60);
+            var app = Se.App();
+            var r = new Dictionary<string, object>();
+
+            string holesTxt = GlobalParam(app, 61);   // seApplicationGlobalHoleSizeFile
+            string holesDir = GlobalParam(app, 498);  // seApplicationGlobalHolesDatabaseFolder
+            r["holesTxt"] = holesTxt;
+            r["holesDatabaseFolder"] = holesDir;
+
+            if (!string.IsNullOrEmpty(holesDir) && Directory.Exists(holesDir))
+                r["standards"] = Directory.GetFiles(holesDir, "*.xlsx").Select(f => Path.GetFileNameWithoutExtension(f)).ToList();
+
+            if (!string.IsNullOrEmpty(holesTxt) && File.Exists(holesTxt))
+            {
+                var lines = File.ReadAllLines(holesTxt, System.Text.Encoding.Default)
+                    .Where(l => l.Trim().Length > 0 && (string.IsNullOrEmpty(filter) || l.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0))
+                    .Take(max).ToList();
+                r["holesTxtLines"] = lines;
+                r["holesTxtColumns"] = "Ø nominal; Ø menor interno; Ø menor externo; TIPO DE ROSCA (string exata p/ ThreadDataByDescription); família — sem passo";
+            }
+            else r["note"] = "HOLES.TXT não localizado pelo GetGlobalParameter.";
+            r["reminder"] = "Furo roscado: HoleType=33 (igRegularHole) + TreatmentType=37 (igTappedHole) + IgnoreSavedDefaultValues=true; Standard = nome do .xlsx, SubType='Standard Thread', Size='M6'.";
+            return r;
+        }
+
+        private static string GlobalParam(object app, int param)
+        {
+            try
+            {
+                var args = new object[] { param, "" };
+                Se.Invoke(app, "GetGlobalParameter", BindingFlags.InvokeMethod, args, new[] { false, true });
+                return Se.SafeStr(args[1]);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("GetGlobalParameter(" + param + "): " + ComErrors.Describe(ex));
+                return null;
+            }
+        }
+    }
+}

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Alternativa ao build.cmd para Visual Studio / dotnet build. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <!-- 5: o build.cmd usa o csc que vem no Windows. -->
+    <LangVersion>5</LangVersion>
+    <RootNamespace>SolidEdgeMcp</RootNamespace>
+    <AssemblyName>SolidEdgeMcp</AssemblyName>
+    <Version>1.2.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="tests\**;bin\**;obj\**" />
+    <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+</Project>

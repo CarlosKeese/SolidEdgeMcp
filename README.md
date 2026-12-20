@@ -1,0 +1,183 @@
+# Conector Solid Edge para o Claude (MCP)
+
+Servidor MCP **local** que liga o Claude ao Solid Edge aberto no seu PC. O Claude passa a
+ler peças, montagens, árvore de features e a sua seleção, a explorar a API COM ao vivo e,
+se você liberar, a criar geometria.
+
+```
+Claude Desktop ──stdio/JSON-RPC──► SolidEdgeMcp.exe (x64, STA) ──COM/ROT──► Edge.exe (sua sessão)
+```
+
+- C# puro, **.NET Framework 4.8** (já vem no Windows), nenhum pacote NuGet. Compila com o
+  `csc.exe` que vem no Windows (`build.cmd`), sem precisar do Visual Studio.
+- Conecta à instância **já aberta** pela Running Object Table. Não abre um SE novo.
+- **Somente-leitura por padrão.** A escrita só é liberada com `SE_MCP_MODE=write`.
+
+## Instalação (escolha uma)
+
+**A. Pacote de um clique.** Dê dois cliques em `dist/solid-edge.mcpb` (ou arraste-o para
+Claude Desktop → Configurações → Extensões). A tela de instalação mostra o botão
+*Permitir alterações*: deixe-o desligado no começo.
+
+**B. Script.** Na pasta do pacote:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1          # somente-leitura
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Write   # com escrita
+```
+
+O script copia o exe para `%LOCALAPPDATA%\SolidEdgeMcp\bin` e acrescenta a entrada
+`solid-edge` em `%APPDATA%\Claude\claude_desktop_config.json`. Ele guarda um `.bak` do
+arquivo e preserva os outros servidores.
+
+**C. Manual.** Use `claude_desktop_config.example.json` como modelo (Claude → Configurações →
+Desenvolvedor → Editar configuração).
+
+Depois de instalar, feche o Claude Desktop **por completo** (inclusive na bandeja) e abra de
+novo. Com o Solid Edge aberto, peça: *"chame se_status"*.
+
+> Recompilar: `build.cmd` gera `bin\SolidEdgeMcp.exe`. Feche o Claude antes, porque ele mantém o exe
+> aberto (mesma armadilha da pasta de deploy dos add-ins), e rode `install.ps1` de novo.
+
+## Ferramentas
+
+| Ferramenta | O que faz | Escreve? |
+|---|---|---|
+| `se_status` | versão, documentos abertos, doc ativo, modo síncrono/ordenado, caminhos de log e dump | não |
+| `se_reconnect` | refaz a conexão e descarta os handles (após `RPC_E_DISCONNECTED`) | não |
+| `se_document_properties` | PropertySets do documento (cuidado: "Número da Revisão" é contador de salvamentos) | não |
+| `se_feature_tree` | árvore do PathFinder com `Status` (acha as features em vermelho) e grupos | não |
+| `se_part_geometry` | caixa de cada corpo em mm, faces por tipo e **tabela de diâmetros** (indica se é furo/pino 360° ou só canto) | não |
+| `se_selection` | o que está selecionado no SE: tipo, geometria, Ø, área, caixa, handle | não |
+| `se_assembly_occurrences` | componentes com origem (mm) e rotação (°) + quantidade por arquivo (base de BOM do molde) | não |
+| `se_inspect` | o "Spy": membros com assinatura completa (`[out]`, `[in,out]`, `[opt]`) e valores ao vivo | não |
+| `se_get` | avalia um caminho como `doc.Models.Item(1).Body` | não |
+| `se_call` | chama método/propriedade com marshaling correto | só métodos `Get*/Is*/Has*/Convert*/Find*/Item` sem modo escrita |
+| `se_api_dump` / `se_api_search` | dump cumulativo dos typelibs (o "SDK offline") e busca por regex nele | não |
+| `se_hole_table` | HOLES.TXT e bancos `.xlsx` de furos, com as strings exatas que a API aceita | não |
+| `se_occurrence_faces` | faces de uma ocorrência com handle, Ø, caixa e **ponto sobre a face já em coordenadas da montagem** (vértice → aresta → parâmetro u,v; `pointFrom` diz qual) | não |
+| `se_relations` | diagnóstico das relações e do status de cada ocorrência (bem definida / fixa / subdefinida / **sobredefinida**), detecta fixações automáticas | não |
+| `se_place_part` | insere peça na montagem, posiciona e **remove a fixação automática** do `AddByFilename` | sim |
+| `se_relate` | cria encosto (`contact`), nivelamento (`flush`) ou `axial` com `NormalsAligned` e pontos corretos, e mostra se a peça andou ou girou | sim |
+| `se_unground` | apaga as fixações de todas as ocorrências menos a peça-base | sim |
+| `se_new_block` | **peça nova**, não salva, com bloco ou cilindro (receita esboço+extrusão validada) | sim |
+| `autoedm_ferramentas` | estado da ponte do AutoEDM e lista das ferramentas dele | não |
+| `autoedm_chamar` | executa uma ferramenta do AutoEDM pelo nome | o add-in decide |
+| `se_save_copy_as` | `SaveCopyAs` do doc ativo (não renomeia a peça dentro da montagem como faria o `SaveAs`) | sim |
+
+### Com o add-in AutoEDM
+
+Com a ponte ligada (aba AutoEDM, grupo MCP, "Ligar ponte"), as ferramentas do add-in aparecem na lista com
+`[AutoEDM]` na descrição. A lista vem do add-in que está rodando. Nome repetido ganha o prefixo `autoedm_`
+(hoje só `autoedm_se_status`). Sem a ponte, sobram as nativas e as duas `autoedm_*` fixas.
+
+O Claude Code lista as ferramentas ao conectar e não repete. Se o SE foi aberto depois, reconecte em `/mcp` ou use
+`autoedm_ferramentas` e `autoedm_chamar`.
+
+**Trava de escrita das nativas:**
+
+| AutoEDM | Nativa que altera |
+|---|---|
+| ponte ligada, escrita liberada | funciona com `SE_MCP_MODE=write` |
+| ponte ligada, somente-leitura | recusada |
+| add-in carregado, ponte desligada, ocupada ou sem resposta | recusada |
+| não instalado, ou fora do SE | só vale `SE_MCP_MODE` |
+
+As ferramentas do AutoEDM obedecem só ao botão "Liberar escrita", conferido pelo add-in.
+
+### Linguagem de argumentos do `se_call`
+
+Cada item de `args` pode ser:
+
+| Forma | Vira |
+|---|---|
+| `12`, `0.02`, `"texto"`, `true` | int, double, BSTR, bool |
+| `"@h5"` ou `{"$handle":"h5"}` | objeto COM devolvido antes |
+| `{"$missing":true}` | parâmetro `[opt]` omitido |
+| `{"$nullDispatch":true}` | IDispatch nulo (um `null` cru dá `DISP_E_TYPEMISMATCH`) |
+| `{"$array":"SolidEdgePart.Profile","items":["@h3"]}` | `SAFEARRAY(IDispatch)` **tipado** |
+| `{"$doubleArray":[0,0,0]}` | `SAFEARRAY(double)` |
+| `{"$out":"double[]","size":3}` | `[out]`/`[in,out]` by-ref; o valor volta em `outArgs` |
+| `{"$int":2}`, `{"$double":1}` | força o tipo |
+
+Se o retorno tiver `.Status`, o resultado diz `igFeatureOK` ou `igFeatureFailed`, porque o SE
+não lança erro quando uma feature falha. Em caso de erro, a resposta já inclui a **assinatura
+real** do membro, lida do typelib.
+
+## Arrays tipados e o `Interop.SolidEdge.dll`
+
+Para montar `Face[]`, `Profile[]` e `Body[]` (exigidos pelos `SAFEARRAY(IDispatch)`), o
+conector carrega o `Interop.SolidEdge.dll`. Ele procura nesta ordem:
+
+1. `SE_MCP_INTEROP` (arquivo ou pasta);
+2. a pasta do exe;
+3. o cache NuGet `%USERPROFILE%\.nuget\packages\interop.solidedge\...`, que os seus projetos
+   (AutoEDM etc.) já baixaram.
+
+Sem o DLL, o conector usa `DispatchWrapper[]`, rota **não validada** em campo. O `se_status`
+mostra qual rota está ativa.
+
+### Montagem: as quatro armadilhas que as ferramentas já tratam
+
+Confirmadas ao vivo no SE 2026 (2026-10-01):
+
+1. `Occurrences.AddByFilename` **fixa** cada ocorrência. Com tudo fixo, as relações nascem "OK", mas com
+   `DetailedStatus = 4` (entre peças fixas) e não governam nada.
+2. `AddPlanar(..., NormalsAligned, ...)`: **encosto = `true`, nivelamento = `false`**, o contrário da leitura
+   intuitiva. Com o valor trocado, a peça vira 180°.
+3. `ConstrainingPoint1/2` precisam estar **sobre** as faces, em coordenadas da montagem. (0,0,0) fora da face
+   deixa a ocorrência **sobredefinida** (status 32776).
+4. `AddPlanar` com plano de referência devolve `E_INVALIDARG`, mas **cria** uma relação oculta. Apague-a.
+
+Fluxo recomendado: `se_place_part` → `se_unground` (deixar só a peça-base fixa) → `se_occurrence_faces` →
+`se_relate` → `se_relations`.
+
+## Variáveis
+
+| Variável | Valores | Efeito |
+|---|---|---|
+| `SE_MCP_MODE` | `read` (padrão) / `write` | libera as ferramentas que alteram documentos |
+| `SE_MCP_INTEROP` | caminho | local do `Interop.SolidEdge.dll` |
+| `SE_MCP_AUTOEDM_PIPE` | nome de pipe | só para teste: outra ponte no lugar da do AutoEDM |
+| `SE_MCP_DATA` | pasta | troca `%LOCALAPPDATA%\SolidEdgeMcp` (logs + dump da API) |
+
+## Problemas comuns
+
+- **"Não encontrei um Solid Edge aberto" com o SE aberto.** Os dois processos estão em níveis de
+  privilégio diferentes: um como administrador e o outro não. Nesse caso a ROT não os enxerga
+  entre si. Rode os dois do mesmo jeito.
+- **Chamadas lentas ou recusadas.** Há um diálogo modal aberto no SE. O filtro OLE insiste por
+  60 s e depois desiste.
+- **Ferramentas não aparecem.** Veja `%APPDATA%\Claude\logs\mcp-server-solid-edge.log` e o log do
+  conector em `%LOCALAPPDATA%\SolidEdgeMcp\logs`. A primeira linha do log mostra o caminho e a
+  data do exe que de fato rodou.
+- **Claude da Microsoft Store.** O arquivo de configuração pode estar em outra pasta. Abra-o pelo
+  próprio Claude (Configurações → Desenvolvedor → Editar configuração).
+
+## Estendendo
+
+Cada ferramenta é um `ToolDef` em `src/Tools/*.cs` (nome, descrição, schema e handler). O caminho
+recomendado:
+
+1. Descubra a chamada com `se_api_search` + `se_inspect`.
+2. Prove a chamada com `se_call` numa peça descartável (`se_new_block`).
+3. Só então transforme a receita numa ferramenta dedicada, retornando mm e medindo o resultado.
+4. Registre o que aprendeu na skill `solid-edge-com`.
+
+## Estado da validação
+
+Em 20/12/2026, no SE 2026 (226.00.11.04), só leitura: `se_status`, `se_get`, `se_feature_tree`, `se_part_geometry` e
+a lista do AutoEDM com a ponte ligada; com ela desligada, as leituras nativas e a recusa de escrita. Ponte ocupada e
+AutoEDM ausente: só nos testes automáticos. As
+ferramentas de escrita da 1.2.0 ainda não rodaram no SE.
+
+## Histórico
+
+- **1.2.0** (20/12/2026) — projeto próprio em `E:\Code\SolidEdgeMcp`. Conecta à ponte do AutoEDM e oferece as
+  ferramentas dele; a trava da ribbon vale para as nativas. Corrige um furo na somente-leitura: `se_get` com um
+  método no caminho (`doc.Save()`) o executava.
+- **1.1.2** (04/10/2026) — corrige o conector que caía com *"Connection closed"* desde a 1.1.1:
+  o processo subia mas nunca recebia o `initialize` do Claude Desktop. Agora o stdin/stdout é
+  aberto pelo handle Win32 detectando pipe **overlapped**, a leitura roda numa thread própria
+  (o COM continua na thread STA), e o log registra tipo/modo do stdin, cada mensagem recebida,
+  JSON inválido, exceções não tratadas e um aviso se nada chegar em 10 s.
