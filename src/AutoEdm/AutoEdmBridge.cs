@@ -99,7 +99,7 @@ namespace SolidEdgeMcp.AutoEdm
                     var writer = new StreamWriter(pipe, utf8, 4096, true) { AutoFlush = true };
                     writer.WriteLine(Json.Serialize(new Dictionary<string, object>
                     {
-                        { "id", ++_nextId }, { "tool", tool }, { "args", argsJson ?? "{}" },
+                        { "id", Interlocked.Increment(ref _nextId) }, { "tool", tool }, { "args", argsJson ?? "{}" },
                         { "progress", onProgress != null }, { "v", ContractVersion }
                     }));
 

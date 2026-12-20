@@ -16,9 +16,8 @@ namespace SolidEdgeMcp
     internal static class Program
     {
         public const string ServerName = "solid-edge";
-        public const string ServerVersion = "1.2.0";
+        public const string ServerVersion = "1.3.0";
 
-        private static long _lastMsgTicks = DateTime.UtcNow.Ticks;
         private static int _msgCount;
 
         [STAThread]
@@ -61,19 +60,24 @@ namespace SolidEdgeMcp
             try { server = new McpServer(stdout, new AutoEdm.AutoEdmBridge(Config.AutoEdmPipe)); }
             catch (Exception ex) { Log.Error("Falha criando o servidor: " + ex); return 3; }
 
-            // Leitura de stdin em thread própria (MTA); o processamento COM fica nesta thread STA.
-            var queue = new System.Collections.Concurrent.BlockingCollection<string>();
+            // Leitura de stdin em thread própria (MTA), que já responde o que não é ferramenta; o COM fica nesta thread STA.
+            var dispatcher = new Dispatcher(server);
             var reader = new System.Threading.Thread(() =>
             {
                 try
                 {
                     var sr = new StreamReader(inStream, utf8);
                     string l;
-                    while ((l = sr.ReadLine()) != null) queue.Add(l);
+                    while ((l = sr.ReadLine()) != null)
+                    {
+                        if (l.Trim().Length == 0) continue;
+                        System.Threading.Interlocked.Increment(ref _msgCount);
+                        dispatcher.Post(l);
+                    }
                     Log.Info("stdin: fim do fluxo (EOF)");
                 }
                 catch (Exception ex) { Log.Error("stdin: leitura falhou: " + ex); }
-                finally { queue.CompleteAdding(); }
+                finally { dispatcher.Complete(); }
             }) { IsBackground = true, Name = "stdin-reader" };
             reader.SetApartmentState(System.Threading.ApartmentState.MTA);
             reader.Start();
@@ -93,13 +97,7 @@ namespace SolidEdgeMcp
             int rc = 0;
             try
             {
-                foreach (var line in queue.GetConsumingEnumerable())
-                {
-                    if (line.Trim().Length == 0) continue;
-                    System.Threading.Interlocked.Increment(ref _msgCount);
-                    System.Threading.Interlocked.Exchange(ref _lastMsgTicks, DateTime.UtcNow.Ticks);
-                    server.HandleLine(line);
-                }
+                dispatcher.Run();
             }
             catch (Exception ex)
             {

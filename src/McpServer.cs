@@ -11,10 +11,17 @@ namespace SolidEdgeMcp
     /// <summary>JSON-RPC 2.0 sobre stdio (uma mensagem por linha), conforme a especificação MCP.</summary>
     internal sealed class McpServer
     {
-        private static readonly string[] SupportedVersions = { "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05" };
+        /// <summary>A revisão sem handshake.</summary>
+        public const string ModernVersion = "2026-07-28";
+        private const string MetaVersion = "io.modelcontextprotocol/protocolVersion";
+        private const string MetaCapabilities = "io.modelcontextprotocol/clientCapabilities";
+        private const string MetaServerInfo = "io.modelcontextprotocol/serverInfo";
+        private static readonly string[] LegacyVersions = { "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05" };
         private readonly TextWriter _out;
         private readonly Dictionary<string, ToolDef> _tools;
         private readonly AutoEdmTools _autoEdm;
+        private readonly object _sendLock = new object();
+        private volatile bool _initialized;
 
         public McpServer(TextWriter output, AutoEdmBridge bridge)
         {
@@ -32,83 +39,147 @@ namespace SolidEdgeMcp
             return _tools.Values.Concat(_autoEdm.Current).Select(t => (object)t.Describe()).ToList();
         }
 
-        public void HandleLine(string line)
+        /// <summary>null = mensagem inválida, com a resposta de erro em error.</summary>
+        public Dictionary<string, object> Parse(string line, out Dictionary<string, object> error)
         {
-            Dictionary<string, object> msg;
-            try { msg = Json.Parse(line) as Dictionary<string, object>; }
+            error = null;
+            object parsed;
+            try { parsed = Json.Parse(line); }
             catch (Exception ex)
             {
                 Log.Error("JSON inválido recebido (" + ex.GetType().Name + ": " + ex.Message + "): " + Clip(line));
-                Send(ErrorResponse(null, -32700, "JSON inválido: " + ex.Message));
-                return;
+                error = ErrorResponse(null, -32700, "JSON inválido: " + ex.Message);
+                return null;
             }
-            if (msg == null) { Log.Error("Mensagem não é objeto JSON: " + Clip(line)); Send(ErrorResponse(null, -32600, "Requisição inválida")); return; }
+            var msg = parsed as Dictionary<string, object>;
+            if (msg != null) return msg;
+            Log.Error("Mensagem não é objeto JSON: " + Clip(line));
+            error = ErrorResponse(null, -32600, "Pedido inválido: esperado um objeto JSON-RPC (lotes não são suportados).");
+            return null;
+        }
 
+        /// <summary>
+        /// Trata uma mensagem e devolve a resposta (null = não há o que responder). Duas eras:
+        ///   - 2026-07-28, sem handshake: cada pedido traz a versão em params._meta;
+        ///   - antigas: initialize vale até o fim do processo.
+        /// </summary>
+        public Dictionary<string, object> Handle(Dictionary<string, object> msg, Action<string> progress)
+        {
             object id;
-            bool hasId = msg.TryGetValue("id", out id);
-            object methodObj;
-            msg.TryGetValue("method", out methodObj);
-            var method = methodObj as string;
-            if (method == null) return; // resposta do cliente a algo nosso — ignoramos (não fazemos requests ao cliente)
+            msg.TryGetValue("id", out id);
+            var method = Json.Method(msg);
+            if (id == null) { if (method.Length > 0) Log.Info("<= " + method); return null; } // notificação
+            if (method.Length == 0 && (msg.ContainsKey("result") || msg.ContainsKey("error"))) return null; // resposta do cliente
 
-            if (method != "tools/call") Log.Info("<= " + method + (hasId ? " id=" + Json.Serialize(id) : ""));
+            if (method != "tools/call") Log.Info("<= " + method + " id=" + Json.Serialize(id));
             var prms = Json.Obj(msg, "params") ?? new Dictionary<string, object>();
+            var meta = Json.Obj(prms, "_meta");
+            object v = null;
+            if (meta != null) meta.TryGetValue(MetaVersion, out v);
             try
             {
-                switch (method)
-                {
-                    case "initialize":
-                        Send(Result(id, Initialize(prms)));
-                        break;
-                    case "ping":
-                        Send(Result(id, new Dictionary<string, object>()));
-                        break;
-                    case "tools/list":
-                        Send(Result(id, new Dictionary<string, object> { { "tools", ListTools() } }));
-                        break;
-                    case "tools/call":
-                        Send(Result(id, CallTool(prms)));
-                        break;
-                    case "resources/list":
-                        Send(Result(id, new Dictionary<string, object> { { "resources", new List<object>() } }));
-                        break;
-                    case "prompts/list":
-                        Send(Result(id, new Dictionary<string, object> { { "prompts", new List<object>() } }));
-                        break;
-                    default:
-                        if (method.StartsWith("notifications/")) return; // notificações não têm resposta
-                        if (hasId) Send(ErrorResponse(id, -32601, "Método não suportado: " + method));
-                        break;
-                }
+                if (method == "initialize") return Result(id, Initialize(prms));
+                if (v is string) return HandleModern(id, method, prms, meta, (string)v, progress);
+                return HandleLegacy(id, method, prms, progress);
             }
             catch (Exception ex)
             {
                 Log.Error(method + " falhou: " + ex);
-                if (hasId) Send(ErrorResponse(id, -32603, ex.Message));
+                return ErrorResponse(id, -32603, ex.Message);
             }
+        }
+
+        private Dictionary<string, object> HandleLegacy(object id, string method, Dictionary<string, object> prms, Action<string> progress)
+        {
+            if (!_initialized && method != "ping")
+                return ErrorResponse(id, -32602, "Faltou '_meta." + MetaVersion + "' (revisão " + ModernVersion + ") ou um 'initialize' antes.", AllVersions());
+            switch (method)
+            {
+                case "ping": return Result(id, new Dictionary<string, object>());
+                case "tools/list": return Result(id, new Dictionary<string, object> { { "tools", ListTools() } });
+                case "tools/call": return Result(id, CallTool(prms, progress));
+                case "resources/list": return Result(id, new Dictionary<string, object> { { "resources", new List<object>() } });
+                case "prompts/list": return Result(id, new Dictionary<string, object> { { "prompts", new List<object>() } });
+                default: return ErrorResponse(id, -32601, "Método não suportado: " + method);
+            }
+        }
+
+        private Dictionary<string, object> HandleModern(object id, string method, Dictionary<string, object> prms,
+            Dictionary<string, object> meta, string version, Action<string> progress)
+        {
+            if (!AllVersions().Contains(version))
+                return ErrorResponse(id, -32022, "Unsupported protocol version",
+                    new Dictionary<string, object> { { "supported", AllVersions() }, { "requested", version } });
+            if (Json.Obj(meta, MetaCapabilities) == null)
+                return ErrorResponse(id, -32602, "Faltou '_meta." + MetaCapabilities + "' (objeto; pode ser {}).");
+
+            Dictionary<string, object> result;
+            switch (method)
+            {
+                case "server/discover":
+                    result = new Dictionary<string, object>
+                    {
+                        { "supportedVersions", AllVersions() },
+                        { "capabilities", new Dictionary<string, object> { { "tools", new Dictionary<string, object>() } } },
+                        { "instructions", Instructions.Text },
+                        { "ttlMs", 3600000 }, { "cacheScope", "public" }
+                    };
+                    break;
+                case "tools/list":
+                    // A lista muda quando o SE abre ou a ponte liga, e depende do add-in DESTA máquina.
+                    result = new Dictionary<string, object> { { "tools", ListTools() }, { "ttlMs", 60000 }, { "cacheScope", "private" } };
+                    break;
+                case "tools/call":
+                    var name = Json.Str(prms, "name", "");
+                    if (FindTool(name) == null) return ErrorResponse(id, -32602, "Ferramenta desconhecida: '" + name + "'.");
+                    result = CallTool(prms, progress);
+                    break;
+                default:
+                    return ErrorResponse(id, -32601, "Método não suportado: '" + method + "'. Este servidor expõe apenas ferramentas.");
+            }
+            result["resultType"] = "complete";
+            result["_meta"] = new Dictionary<string, object> { { MetaServerInfo, ServerInfo() } };
+            return Result(id, result);
+        }
+
+        private static List<object> AllVersions() { return new object[] { ModernVersion }.Concat(LegacyVersions).ToList(); }
+
+        private static Dictionary<string, object> ServerInfo()
+        {
+            return new Dictionary<string, object> { { "name", Program.ServerName }, { "version", Program.ServerVersion } };
+        }
+
+        private ToolDef FindTool(string name)
+        {
+            ToolDef tool;
+            return name != null && _tools.TryGetValue(name, out tool) ? tool : _autoEdm.Find(name);
         }
 
         private Dictionary<string, object> Initialize(Dictionary<string, object> prms)
         {
+            _initialized = true;
             var requested = Json.Str(prms, "protocolVersion");
-            var version = SupportedVersions.Contains(requested) ? requested : SupportedVersions[0];
+            var version = LegacyVersions.Contains(requested) ? requested : LegacyVersions[0];
             Log.Info("initialize: cliente pediu protocolo " + (requested ?? "?") + ", respondendo " + version);
             return new Dictionary<string, object>
             {
                 { "protocolVersion", version },
                 { "capabilities", new Dictionary<string, object> { { "tools", new Dictionary<string, object> { { "listChanged", false } } } } },
-                { "serverInfo", new Dictionary<string, object> { { "name", Program.ServerName }, { "version", Program.ServerVersion } } },
+                { "serverInfo", ServerInfo() },
                 { "instructions", Instructions.Text }
             };
         }
 
-        private Dictionary<string, object> CallTool(Dictionary<string, object> prms)
+        private Dictionary<string, object> CallTool(Dictionary<string, object> prms, Action<string> progress)
         {
             var name = Json.Str(prms, "name");
             var args = Json.Obj(prms, "arguments") ?? new Dictionary<string, object>();
-            ToolDef tool;
             if (name == null) return ToolText("Faltou o nome da ferramenta ('name').", true);
-            if (!_tools.TryGetValue(name, out tool) && (tool = _autoEdm.Find(name)) == null)
+            object rawArgs;
+            if (prms.TryGetValue("arguments", out rawArgs) && rawArgs != null && !(rawArgs is Dictionary<string, object>))
+                return ToolText("'arguments' tem de ser um objeto JSON com os parâmetros da ferramenta.", true);
+            var tool = FindTool(name);
+            if (tool == null)
                 return ToolText("Ferramenta desconhecida: " + name + ". Se ela é do AutoEDM, chame " + AutoEdmTools.ListTool + " para ver o estado da ponte.", true);
 
             // Ferramenta do AutoEDM: quem confere a trava é o add-in, dentro do Solid Edge.
@@ -122,7 +193,7 @@ namespace SolidEdgeMcp
             Log.Info("-> " + name + " " + Json.Serialize(args));
             try
             {
-                var result = tool.ProgressHandler != null ? tool.ProgressHandler(args, ProgressSender(prms)) : tool.Handler(args);
+                var result = tool.ProgressHandler != null ? tool.ProgressHandler(args, progress) : tool.Handler(args);
                 sw.Stop();
                 var full = result as ToolResult;
                 if (full != null)
@@ -141,20 +212,6 @@ namespace SolidEdgeMcp
                 Log.Warn("<- " + name + " ERRO (" + sw.ElapsedMilliseconds + " ms): " + msg);
                 return ToolText("Erro: " + msg, true);
             }
-        }
-
-        /// <summary>null quando o cliente não pediu progresso (_meta.progressToken).</summary>
-        private Action<string> ProgressSender(Dictionary<string, object> prms)
-        {
-            object token;
-            var meta = Json.Obj(prms, "_meta");
-            if (meta == null || !meta.TryGetValue("progressToken", out token) || token == null) return null;
-            int n = 0;
-            return text => Send(new Dictionary<string, object>
-            {
-                { "jsonrpc", "2.0" }, { "method", "notifications/progress" },
-                { "params", new Dictionary<string, object> { { "progressToken", token }, { "progress", ++n }, { "message", text } } }
-            });
         }
 
         private static Dictionary<string, object> ToolContent(ToolResult r)
@@ -182,20 +239,21 @@ namespace SolidEdgeMcp
             return new Dictionary<string, object> { { "jsonrpc", "2.0" }, { "id", id }, { "result", result } };
         }
 
-        private static Dictionary<string, object> ErrorResponse(object id, int code, string message)
+        private static Dictionary<string, object> ErrorResponse(object id, int code, string message, object data = null)
         {
-            return new Dictionary<string, object>
-            {
-                { "jsonrpc", "2.0" }, { "id", id },
-                { "error", new Dictionary<string, object> { { "code", code }, { "message", message } } }
-            };
+            var error = new Dictionary<string, object> { { "code", code }, { "message", message } };
+            if (data != null) error["data"] = data;
+            return new Dictionary<string, object> { { "jsonrpc", "2.0" }, { "id", id }, { "error", error } };
         }
 
         private static string Clip(string s) { return s == null ? "" : s.Length <= 400 ? s : s.Substring(0, 400) + "…(" + s.Length + " chars)"; }
 
-        private void Send(Dictionary<string, object> msg)
+        /// <summary>Uma mensagem numa linha do stdout; null = nada. Pode vir de qualquer thread.</summary>
+        public void Send(Dictionary<string, object> msg)
         {
-            try { _out.WriteLine(Json.Serialize(msg)); }
+            if (msg == null) return;
+            var json = Json.Serialize(msg);
+            try { lock (_sendLock) _out.WriteLine(json); }
             catch (Exception ex) { Log.Error("stdout: falha ao enviar resposta: " + ex); throw; }
         }
     }
@@ -288,6 +346,8 @@ namespace SolidEdgeMcp
     internal static class Json
     {
         private static readonly JavaScriptSerializer Ser = new JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 256 };
+
+        public static string Method(Dictionary<string, object> msg) { object m; return msg.TryGetValue("method", out m) ? m as string ?? "" : ""; }
 
         public static object Parse(string s) { return Ser.DeserializeObject(s); }
 

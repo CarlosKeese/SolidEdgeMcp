@@ -22,6 +22,7 @@ namespace SolidEdgeMcp.Tests
         public string Mode = "leitura";
         public bool OldAddIn;
         public bool Mute;
+        public readonly ManualResetEventSlim Entered = new ManualResetEventSlim(false), Gate = new ManualResetEventSlim(true);
         private volatile bool _stop;
         private NamedPipeServerStream _pipe;
         private readonly Thread _thread;
@@ -44,6 +45,7 @@ namespace SolidEdgeMcp.Tests
                     {
                         var m = (Dictionary<string, object>)Json.Parse(line);
                         lock (Tools) Tools.Add((string)m["tool"]);
+                        if ((string)m["tool"] == "se_captura") { Entered.Set(); Gate.Wait(20000); }
                         if (!Mute) foreach (var a in Answer(m)) w.WriteLine(Json.Serialize(a));
                     }
                 }
@@ -94,11 +96,17 @@ namespace SolidEdgeMcp.Tests
         public void Dispose() { Config.AllowWrite = false; WriteGate.Probe = null; }
 
         private McpServer Server(string pipe, AddInPresence presence = AddInPresence.Loaded)
-        { return new McpServer(_out, new AutoEdmBridge(pipe, () => presence)); }
+        {
+            var s = new McpServer(_out, new AutoEdmBridge(pipe, () => presence));
+            Ask(s, "initialize", new Dictionary<string, object> { { "protocolVersion", "2025-11-25" } });
+            return s;
+        }
 
         private List<Dictionary<string, object>> Ask(McpServer s, string method, object prms)
         {
-            s.HandleLine(Json.Serialize(new Dictionary<string, object> { { "jsonrpc", "2.0" }, { "id", 7 }, { "method", method }, { "params", prms } }));
+            var d = new Dispatcher(s, TimeSpan.FromHours(1));
+            d.Post(Json.Serialize(new Dictionary<string, object> { { "jsonrpc", "2.0" }, { "id", 7 }, { "method", method }, { "params", prms } }));
+            d.Complete(); d.Run();
             var all = _out.ToString(); var mine = all.Substring(_read); _read = all.Length;
             return mine.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries).Where(l => l.Trim().Length > 0)
                 .Select(l => (Dictionary<string, object>)Json.Parse(l)).ToList();
@@ -195,7 +203,7 @@ namespace SolidEdgeMcp.Tests
                 var m = Ask(Server(b.Name), "tools/call", new Dictionary<string, object> { { "name", "se_criar_eletrodos" },
                     { "arguments", new Dictionary<string, object>() }, { "_meta", new Dictionary<string, object> { { "progressToken", "t" } } } });
                 Assert.Equal(2, m.Count);
-                Assert.Equal("etapa 1", Json.Str(Json.Obj(m[0], "params"), "message"));
+                Assert.EndsWith(": etapa 1", Json.Str(Json.Obj(m[0], "params"), "message"));
             }
         }
 

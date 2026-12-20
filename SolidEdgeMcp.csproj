@@ -8,7 +8,7 @@
     <LangVersion>5</LangVersion>
     <RootNamespace>SolidEdgeMcp</RootNamespace>
     <AssemblyName>SolidEdgeMcp</AssemblyName>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="tests\**;bin\**;obj\**" />

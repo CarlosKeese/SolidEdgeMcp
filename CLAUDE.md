@@ -11,7 +11,8 @@ AutoEDM quando a ponte dele está ligada. Uso e ferramentas: `README.md`. Plano 
 
 ## Regras
 - Assinatura COM não se inventa: skill `solid-edge-com` antes de mexer em chamada.
-- stdout é só do protocolo. Toda chamada COM roda na thread STA do `Main`.
+- stdout é só do protocolo. Toda chamada COM roda na thread STA do `Main` (`Dispatcher.Run`);
+  a thread que lê o stdin responde o resto na hora (`Dispatcher.Post`).
 - **Trava de escrita:** nativa que altera tem `Writes = true`; caminho ou membro livre passa por `ReadGuard` /
   `WriteGate.Demand`. Estado da ponte desconhecido nunca libera.
 - **Ponte:** atende um cliente por vez. Cada pedido abre e fecha a conexão; não guardar conexão aberta.

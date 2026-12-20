@@ -15,8 +15,8 @@ Claude Desktop ──stdio/JSON-RPC──► SolidEdgeMcp.exe (x64, STA) ──C
 
 ## Instalação (escolha uma)
 
-**A. Pacote de um clique.** Dê dois cliques em `dist/solid-edge.mcpb` (ou arraste-o para
-Claude Desktop → Configurações → Extensões). A tela de instalação mostra o botão
+**A. Pacote.** Arraste o `.mcpb` de `dist\` para Claude Desktop → Configurações → Extensões (no Windows,
+dois cliques podem não abrir nada). A tela de instalação mostra o botão
 *Permitir alterações*: deixe-o desligado no começo.
 
 **B. Script.** Na pasta do pacote:
@@ -29,6 +29,9 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -Write   # com escrita
 O script copia o exe para `%LOCALAPPDATA%\SolidEdgeMcp\bin` e acrescenta a entrada
 `solid-edge` em `%APPDATA%\Claude\claude_desktop_config.json`. Ele guarda um `.bak` do
 arquivo e preserva os outros servidores.
+
+No Claude Code (terminal e VS Code), use `-ClaudeCode`, com ou sem `-Write`: registra `solid-edge` para todas as
+pastas e não mexe no Desktop. Dentro do app do Claude a extensão já basta.
 
 **C. Manual.** Use `claude_desktop_config.example.json` como modelo (Claude → Configurações →
 Desenvolvedor → Editar configuração).
@@ -84,6 +87,14 @@ O Claude Code lista as ferramentas ao conectar e não repete. Se o SE foi aberto
 | não instalado, ou fora do SE | só vale `SE_MCP_MODE` |
 
 As ferramentas do AutoEDM obedecem só ao botão "Liberar escrita", conferido pelo add-in.
+
+### Pedidos em andamento
+
+Uma operação por vez no SE, na ordem de chegada; a lista de ferramentas e o `ping` respondem enquanto isso. Cancelar um
+pedido que está na fila impede que ele chegue ao SE. Se ele já começou, **termina no SE** e só a resposta é descartada.
+Quem pede progresso recebe um aviso a cada 5 s e a cada etapa das ferramentas do AutoEDM.
+
+Protocolo MCP: revisão 2026-07-28 (sem `initialize`) e as anteriores, de 2024-11-05 a 2025-11-25.
 
 ### Linguagem de argumentos do `se_call`
 
@@ -169,10 +180,13 @@ recomendado:
 Em 20/12/2026, no SE 2026 (226.00.11.04), só leitura: `se_status`, `se_get`, `se_feature_tree`, `se_part_geometry` e
 a lista do AutoEDM com a ponte ligada; com ela desligada, as leituras nativas e a recusa de escrita. Com o
 add-in desativado, `se_new_block` em modo escrita. Só nos testes automáticos: ponte ocupada e AutoEDM não instalado.
-As ferramentas de montagem ainda não rodaram no SE com a 1.2.0.
+Com a 1.3.0, as leituras acima e a lista do AutoEDM, nas duas eras do protocolo. Cancelamento e progresso: só nos testes
+automáticos. As ferramentas de montagem ainda não rodaram no SE desde a 1.2.0.
 
 ## Histórico
 
+- **1.3.0** (20/12/2026) — protocolo 2026-07-28, cancelamento, progresso periódico e leitura do stdin durante uma
+  ferramenta. Substitui o `AutoEDM.Mcp`. `install.ps1 -ClaudeCode`.
 - **1.2.0** (20/12/2026) — projeto próprio em `E:\Code\SolidEdgeMcp`. Conecta à ponte do AutoEDM e oferece as
   ferramentas dele; a trava da ribbon vale para as nativas. Corrige um furo na somente-leitura: `se_get` com um
   método no caminho (`doc.Save()`) o executava.

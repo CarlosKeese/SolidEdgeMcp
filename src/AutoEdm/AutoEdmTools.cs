@@ -21,7 +21,7 @@ namespace SolidEdgeMcp.AutoEdm
 
         private readonly AutoEdmBridge _bridge;
         private readonly HashSet<string> _taken;
-        private List<ToolDef> _remote = new List<ToolDef>();
+        private volatile List<ToolDef> _remote = new List<ToolDef>();
         private string _version;
         private string _announced;
 
