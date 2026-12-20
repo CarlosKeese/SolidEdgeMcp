@@ -180,11 +180,15 @@ recomendado:
 Em 20/12/2026, no SE 2026 (226.00.11.04), só leitura: `se_status`, `se_get`, `se_feature_tree`, `se_part_geometry` e
 a lista do AutoEDM com a ponte ligada; com ela desligada, as leituras nativas e a recusa de escrita. Com o
 add-in desativado, `se_new_block` em modo escrita. Só nos testes automáticos: ponte ocupada e AutoEDM não instalado.
-Com a 1.3.0, as leituras acima e a lista do AutoEDM, nas duas eras do protocolo. Cancelamento e progresso: só nos testes
-automáticos. As ferramentas de montagem ainda não rodaram no SE desde a 1.2.0.
+Com a 1.3.0, no mesmo dia: as leituras acima e a lista do AutoEDM, nas duas eras do protocolo. Com a ponte ligada e
+liberada: `se_new_block`, `se_save_copy_as`, `se_call`, `se_place_part`, `se_occurrence_faces`, `se_relate` (contact,
+flush, axial, com offset), `se_relations` e `se_unground`, conferidos pela posição das peças. `ping` em 1 ms com uma
+ferramenta de 23 s rodando, aviso a cada 5 s, cancelamento na fila (nada chegou ao SE) e em andamento (terminou, sem
+resposta). Não testado: montagem com peças giradas e submontagens.
 
 ## Histórico
 
+- **1.3.1** (20/12/2026) — corrige a descrição do sinal de `offset_mm` no `se_relate`.
 - **1.3.0** (20/12/2026) — protocolo 2026-07-28, cancelamento, progresso periódico e leitura do stdin durante uma
   ferramenta. Substitui o `AutoEDM.Mcp`. `install.ps1 -ClaudeCode`.
 - **1.2.0** (20/12/2026) — projeto próprio em `E:\Code\SolidEdgeMcp`. Conecta à ponte do AutoEDM e oferece as

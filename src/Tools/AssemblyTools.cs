@@ -55,7 +55,7 @@ namespace SolidEdgeMcp.Tools
                                             "face1!", Schema.Str("Handle da face (de se_occurrence_faces da ocorrência 1)"),
                                             "occurrence2!", Schema.Str("Ocorrência de referência. " + occHelp),
                                             "face2!", Schema.Str("Handle da face (de se_occurrence_faces da ocorrência 2)"),
-                                            "offset_mm", Schema.Num("Offset (planar). Sinal = cota da face 1 − cota da face 2 na direção do eixo da face (ex.: face 1 em X −225 e face 2 em X −200 → −25)."),
+                                            "offset_mm", Schema.Num("Offset (planar), no sentido da normal da face 1: negativo AVANÇA a face 1 para fora da peça dela, positivo recua. Em contact, positivo abre folga e negativo interpenetra."),
                                             "flipAxial", Schema.Bool("Axial com NormalsAligned=false (só se a peça virar com o padrão)")),
                 Handler = Relate
             };
