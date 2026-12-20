@@ -167,9 +167,9 @@ recomendado:
 ## Estado da validação
 
 Em 20/12/2026, no SE 2026 (226.00.11.04), só leitura: `se_status`, `se_get`, `se_feature_tree`, `se_part_geometry` e
-a lista do AutoEDM com a ponte ligada; com ela desligada, as leituras nativas e a recusa de escrita. Ponte ocupada e
-AutoEDM ausente: só nos testes automáticos. As
-ferramentas de escrita da 1.2.0 ainda não rodaram no SE.
+a lista do AutoEDM com a ponte ligada; com ela desligada, as leituras nativas e a recusa de escrita. Com o
+add-in desativado, `se_new_block` em modo escrita. Só nos testes automáticos: ponte ocupada e AutoEDM não instalado.
+As ferramentas de montagem ainda não rodaram no SE com a 1.2.0.
 
 ## Histórico
 
