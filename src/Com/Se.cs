@@ -19,6 +19,7 @@ namespace SolidEdgeMcp.Com
         public const uint IgFeatureFailed = 1216476311;
 
         private static object _app;
+        private static int _pid;
 
         // ------------------------------------------------------------------ conexão
 
@@ -47,8 +48,25 @@ namespace SolidEdgeMcp.Com
             return _app;
         }
 
+        /// <summary>Processo do Solid Edge conectado; 0 = não deu para saber.</summary>
+        public static int ProcessId()
+        {
+            var app = App();
+            if (_pid == 0)
+            {
+                uint pid;
+                GetWindowThreadProcessId(new IntPtr(ToInt(Get(app, "hWnd"), 0)), out pid);
+                _pid = (int)pid;
+            }
+            return _pid;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+
         public static void Release()
         {
+            _pid = 0;
             Handles.Clear();
             if (_app != null) { try { Marshal.ReleaseComObject(_app); } catch { } }
             _app = null;

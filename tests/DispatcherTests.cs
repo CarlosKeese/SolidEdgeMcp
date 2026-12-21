@@ -27,12 +27,13 @@ namespace SolidEdgeMcp.Tests
 
         public DispatcherTests()
         {
+            FakeGuide.Set(Guide.GuideState.Write);
             _d = new Dispatcher(new McpServer(_out, new AutoEdmBridge(_b.Name, () => AddInPresence.Loaded)), TimeSpan.FromMilliseconds(40));
             _worker = new Thread(_d.Run) { IsBackground = true };
             _worker.Start();
         }
 
-        public void Dispose() { _b.Gate.Set(); try { _d.Complete(); } catch { } _worker.Join(5000); _b.Dispose(); WriteGate.Probe = null; }
+        public void Dispose() { _b.Gate.Set(); try { _d.Complete(); } catch { } _worker.Join(5000); _b.Dispose(); WriteGate.Probe = null; FakeGuide.Reset(); }
 
         private void Post(int id, string method, string prms = "", string extraMeta = "")
         { _d.Post("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"" + method + "\",\"params\":{" + prms + Meta + extraMeta + "}}}"); }

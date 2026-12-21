@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Add-in do Solid Edge com a guia MCP. Registro por usuário: tools\instalar-addin.ps1. -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>7.3</LangVersion>
+    <RootNamespace>SolidEdgeMcp.AddIn</RootNamespace>
+    <AssemblyName>SolidEdgeMcp.AddIn</AssemblyName>
+    <Version>1.4.0</Version>
+    <ComVisible>false</ComVisible>
+    <Win32Resource>Resources\Guia.res</Win32Resource>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\src\Guide\GuideProtocol.cs" Link="GuideProtocol.cs" />
+    <EmbeddedResource Include="Ribbon.xml" />
+    <Reference Include="System.Windows.Forms" />
+    <!-- A mesma do AutoEDM: roda cada add-in num domínio próprio (medido na fase 1 do plano). -->
+    <PackageReference Include="SolidEdge.Community.AddIn" Version="219.0.0" />
+  </ItemGroup>
+</Project>

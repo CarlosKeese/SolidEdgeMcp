@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "solid-edge",
   "display_name": "Solid Edge",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "description": "Conecta o Claude ao Solid Edge aberto no seu PC (COM): lê peças, montagens, features e seleção, explora a API ao vivo e, se liberado, cria geometria.",
   "long_description": "Servidor MCP local em C# (.NET Framework 4.8, x64) que se conecta à instância do Solid Edge em execução pela Running Object Table. Segue as regras da skill solid-edge-com: OLE message filter, late binding por InvokeMember, parâmetros [out] by-ref, arrays SAFEARRAY(IDispatch) tipados e checagem de Status das features. Somente-leitura por padrão.",
   "author": {
@@ -128,7 +128,7 @@
     "allow_write": {
       "type": "boolean",
       "title": "Permitir alterações",
-      "description": "Libera ferramentas que criam/alteram documentos (se_new_block, se_save_copy_as, se_call com métodos de escrita). Com o add-in AutoEDM no Solid Edge, vale também o botão Liberar escrita da ribbon. Deixe desligado no começo.",
+      "description": "Libera ferramentas que criam/alteram documentos (se_new_block, se_save_copy_as, se_call com métodos de escrita). Vale junto com o botão Liberar escrita da guia MCP do Solid Edge. Deixe desligado no começo.",
       "default": false,
       "required": false
     },

@@ -11,7 +11,8 @@ Claude Desktop ──stdio/JSON-RPC──► SolidEdgeMcp.exe (x64, STA) ──C
 - C# puro, **.NET Framework 4.8** (já vem no Windows), nenhum pacote NuGet. Compila com o
   `csc.exe` que vem no Windows (`build.cmd`), sem precisar do Visual Studio.
 - Conecta à instância **já aberta** pela Running Object Table. Não abre um SE novo.
-- **Somente-leitura por padrão.** A escrita só é liberada com `SE_MCP_MODE=write`.
+- **Somente-leitura por padrão.** A escrita exige `SE_MCP_MODE=write` **e** o botão "Liberar escrita" da guia MCP
+  do Solid Edge.
 
 ## Instalação (escolha uma)
 
@@ -77,16 +78,27 @@ Com a ponte ligada (aba AutoEDM, grupo MCP, "Ligar ponte"), as ferramentas do ad
 O Claude Code lista as ferramentas ao conectar e não repete. Se o SE foi aberto depois, reconecte em `/mcp` ou use
 `autoedm_ferramentas` e `autoedm_chamar`.
 
-**Trava de escrita das nativas:**
+### A guia MCP e a trava
 
-| AutoEDM | Nativa que altera |
-|---|---|
-| ponte ligada, escrita liberada | funciona com `SE_MCP_MODE=write` |
-| ponte ligada, somente-leitura | recusada |
-| add-in carregado, ponte desligada, ocupada ou sem resposta | recusada |
-| não instalado, ou fora do SE | só vale `SE_MCP_MODE` |
+O add-in de `addin\` cria a guia **MCP** no Solid Edge: Ligar, Somente leitura, Liberar escrita, Desligar e Status
+(onde também se escolhe em que modo ela começa). O servidor pergunta o modo à guia a cada ferramenta:
 
-As ferramentas do AutoEDM obedecem só ao botão "Liberar escrita", conferido pelo add-in.
+| Guia MCP | Leitura | Escrita |
+|---|---|---|
+| escrita liberada | sim | sim, com `SE_MCP_MODE=write` |
+| somente leitura | sim | não |
+| desligado | não (só `se_status` e `se_reconnect`) | não |
+| não instalada, não carregada ou sem resposta | só as nativas | não |
+
+Se o AutoEDM estiver carregado no Solid Edge, a escrita exige também o "Liberar escrita" da aba dele. O Solid Edge só
+carrega add-ins com um documento aberto: sem nenhum, a guia não existe e a escrita fica recusada.
+
+Instalar o add-in (por usuário, sem administrador, com o Solid Edge fechado; `-Remover` desfaz):
+
+```powershell
+dotnet build addin\SolidEdgeMcp.AddIn.csproj -c Release
+powershell -ExecutionPolicy Bypass -File tools\instalar-addin.ps1
+```
 
 ### Pedidos em andamento
 
@@ -188,6 +200,8 @@ resposta). Não testado: montagem com peças giradas e submontagens.
 
 ## Histórico
 
+- **1.4.0** (em desenvolvimento) — guia MCP própria no Solid Edge, dona da trava. **Sem o add-in da guia instalado, a
+  escrita passa a ser recusada**; antes bastava `SE_MCP_MODE=write`.
 - **1.3.1** (20/12/2026) — corrige a descrição do sinal de `offset_mm` no `se_relate`.
 - **1.3.0** (20/12/2026) — protocolo 2026-07-28, cancelamento, progresso periódico e leitura do stdin durante uma
   ferramenta. Substitui o `AutoEDM.Mcp`. `install.ps1 -ClaudeCode`.

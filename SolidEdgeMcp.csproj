@@ -8,10 +8,10 @@
     <LangVersion>5</LangVersion>
     <RootNamespace>SolidEdgeMcp</RootNamespace>
     <AssemblyName>SolidEdgeMcp</AssemblyName>
-    <Version>1.3.1</Version>
+    <Version>1.4.0</Version>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="tests\**;bin\**;obj\**" />
+    <Compile Remove="tests\**;addin\**;bin\**;obj\**" />
     <Reference Include="System.Web.Extensions" />
   </ItemGroup>
 </Project>

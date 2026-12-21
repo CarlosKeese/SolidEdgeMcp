@@ -30,6 +30,15 @@ namespace SolidEdgeMcp
             _autoEdm = new AutoEdmTools(bridge, _tools.Keys);
             foreach (var t in _autoEdm.Fixed()) _tools.Add(t.Name, t);
             WriteGate.Probe = bridge.Probe;
+            if (WriteGate.Guide == null) WriteGate.Guide = AskGuide;
+        }
+
+        private static Guide.GuideState AskGuide()
+        {
+            int pid;
+            try { pid = Com.Se.ProcessId(); }
+            catch (Exception ex) { Log.Warn("guia MCP: " + Com.ComErrors.Describe(ex)); return Guide.GuideState.NoSolidEdge; }
+            return Guide.GuideClient.Ask(pid);
         }
 
         /// <summary>Nativas e fixas primeiro, sempre na mesma ordem; depois as do AutoEDM, se a ponte as entregar.</summary>
@@ -182,10 +191,11 @@ namespace SolidEdgeMcp
             if (tool == null)
                 return ToolText("Ferramenta desconhecida: " + name + ". Se ela é do AutoEDM, chame " + AutoEdmTools.ListTool + " para ver o estado da ponte.", true);
 
-            // Ferramenta do AutoEDM: quem confere a trava é o add-in, dentro do Solid Edge.
-            if (tool.Writes && !tool.Remote)
+            // As do AutoEDM são conferidas em AutoEdmTools.Call, pelo Solid Edge que hospeda a ponte dele.
+            if (!tool.Remote && !tool.Ungated)
             {
-                var refusal = WriteGate.Refusal("a ferramenta '" + name + "'");
+                var what = "a ferramenta '" + name + "'";
+                var refusal = tool.Writes ? WriteGate.Refusal(what) : WriteGate.ReadRefusal(what);
                 if (refusal != null) { Log.Warn("<- " + name + " recusada: " + refusal); return ToolText(refusal, true); }
             }
 
@@ -269,7 +279,9 @@ namespace SolidEdgeMcp
 
     internal sealed class ToolDef
     {
-        /// <summary>Executada pelo add-in do AutoEDM: a trava de escrita é dele, não do WriteGate.</summary>
+        /// <summary>Não toca no modelo: funciona com a guia MCP em "desligado".</summary>
+        public bool Ungated;
+        /// <summary>Executada pelo add-in do AutoEDM, que também confere a própria trava.</summary>
         public bool Remote;
         /// <summary>Nome no add-in, quando difere de Name (nome repetido).</summary>
         public string RealName;
@@ -297,7 +309,7 @@ namespace SolidEdgeMcp
                 { "name", Name },
                 { "title", Title ?? Name },
                 { "description", Description + (Writes && !Remote
-                    ? " [ALTERA DOCUMENTOS — exige SE_MCP_MODE=write e, com o AutoEDM no Solid Edge, \"Liberar escrita\" na ribbon]" : "") },
+                    ? " [ALTERA DOCUMENTOS — exige SE_MCP_MODE=write e \"Liberar escrita\" na guia MCP do Solid Edge]" : "") },
                 { "inputSchema", InputSchema ?? Schema.Object() },
                 { "annotations", hints }
             };

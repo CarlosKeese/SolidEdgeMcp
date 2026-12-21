@@ -151,3 +151,19 @@ Pronto quando: instalar, atualizar e desinstalar funcionarem numa conta do Windo
 | Manter `SE_MCP_MODE`, além da guia? | Sim, até a fase 4; depois avaliar se duas chaves ainda ajudam |
 | Nome da guia | "MCP" |
 | Repositório público ou privado? | Começar privado e abrir depois da revisão da fase 5 |
+
+## Andamento da fase 2 (2026-12-20)
+
+Add-in em `addin/` (`GuideHost` é o dono do estado), contrato e cliente em `src/Guide/`, trava em
+`src/AutoEdm/WriteGate.cs`, tabela da trava em `tests/GuideTests.cs`, instalador em `tools/instalar-addin.ps1`. O pipe
+leva o PID do SE (`SolidEdgeMcp.Guia.<pid>`), só informa, e o servidor confere quem o hospeda. 93 testes.
+
+Conferido no SE 2026 (226.00.11.04), com o AutoEDM carregado e liberado:
+- Uma guia só. Com dois grupos na faixa, o SE criou uma guia "MCP" para cada grupo; ficou um grupo.
+- Liberar escrita: `se_new_block` criou uma peça de 30 × 20 × 10 mm, medida. Somente leitura: `se_feature_tree` lê,
+  `se_new_block` recusada. Desligar: as duas recusadas, `se_status` responde. O botão do modo atual fica apagado.
+- Ligar volta em somente leitura. Nesse modo, com a ponte do AutoEDM liberada, `autoedm_chamar` lê (`se_status`) e a
+  escrita (`se_nova_peca`) é recusada pela guia, sem chegar ao AutoEDM.
+
+Não conferido no SE: dois SE abertos ao mesmo tempo, montagem e desenho, escrita do AutoEDM com as duas liberações, e
+leitura do `AddIn.Object` desta guia por outro add-in (fase 3).

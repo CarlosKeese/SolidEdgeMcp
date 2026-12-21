@@ -78,7 +78,8 @@ namespace SolidEdgeMcp.AutoEdm
 
         /// <summary>Pede algo à ponte. Levanta BridgeDownException quando ela não responde.</summary>
         /// <param name="answerTimeoutMs">Timeout.Infinite para ferramenta: criar eletrodos leva minutos.</param>
-        public BridgeReply Send(string tool, string argsJson, int connectTimeoutMs, int answerTimeoutMs, Action<string> onProgress)
+        /// <param name="admit">Recebe o processo que hospeda a ponte, antes de o pedido sair; devolve o motivo da recusa, ou null.</param>
+        public BridgeReply Send(string tool, string argsJson, int connectTimeoutMs, int answerTimeoutMs, Action<string> onProgress, Func<int, string> admit = null)
         {
             // Asynchronous: sem isto, fechar o pipe não interrompe uma leitura pendente.
             using (var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous))
@@ -91,6 +92,9 @@ namespace SolidEdgeMcp.AutoEdm
                     throw new BridgeDownException(BridgeState.NoAnswer,
                         "A ponte do AutoEDM recusou a conexão: o Solid Edge e o Claude estão em níveis de privilégio diferentes (um como administrador).");
                 }
+
+                var no = admit == null ? null : admit(Guide.GuideClient.OwnerOf(pipe));
+                if (no != null) return new BridgeReply { Ok = false, Text = no };
 
                 try
                 {
