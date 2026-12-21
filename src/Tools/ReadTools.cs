@@ -91,11 +91,11 @@ namespace SolidEdgeMcp.Tools
             };
             var guide = WriteGate.AskGuide();
             r["guiaMcp"] = GuideClient.Explain(guide);
+            // "Desligado" barra também a leitura dos documentos, e a do AutoEDM.
+            if (guide == GuideState.Off) { r["writeAllowed"] = false; return r; }
             var bridge = WriteGate.Probe == null ? BridgeState.NotInstalled : WriteGate.Probe();
             r["autoedm"] = AutoEdmBridge.Explain(bridge);
             r["writeAllowed"] = Config.AllowWrite && guide == GuideState.Write && WriteGate.Opens(bridge);
-            // "Desligado" barra também a leitura dos documentos.
-            if (guide == GuideState.Off) return r;
             var docs = Se.TryGet(app, "Documents");
             var list = new List<object>();
             foreach (var d in Se.Items(docs, 100)) list.Add(Seh.DocSummary(d));

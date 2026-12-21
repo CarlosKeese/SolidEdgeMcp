@@ -71,7 +71,7 @@ novo. Com o Solid Edge aberto, peça: *"chame se_status"*.
 
 ### Com o add-in AutoEDM
 
-Com a ponte ligada (aba AutoEDM, grupo MCP, "Ligar ponte"), as ferramentas do add-in aparecem na lista com
+Com o AutoEDM carregado no Solid Edge, as ferramentas do add-in aparecem na lista com
 `[AutoEDM]` na descrição. A lista vem do add-in que está rodando. Nome repetido ganha o prefixo `autoedm_`
 (hoje só `autoedm_se_status`). Sem a ponte, sobram as nativas e as duas `autoedm_*` fixas.
 
@@ -90,7 +90,8 @@ O add-in de `addin\` cria a guia **MCP** no Solid Edge: Ligar, Somente leitura, 
 | desligado | não (só `se_status` e `se_reconnect`) | não |
 | não instalada, não carregada ou sem resposta | só as nativas | não |
 
-Se o AutoEDM estiver carregado no Solid Edge, a escrita exige também o "Liberar escrita" da aba dele. O Solid Edge só
+O AutoEDM obedece à mesma guia. Uma versão antiga dele, que ainda tem botões de MCP na aba AutoEDM, exige a liberação
+nas duas. O Solid Edge só
 carrega add-ins com um documento aberto: sem nenhum, a guia não existe e a escrita fica recusada.
 
 Instalar o add-in (por usuário, sem administrador, com o Solid Edge fechado; `-Remover` desfaz):

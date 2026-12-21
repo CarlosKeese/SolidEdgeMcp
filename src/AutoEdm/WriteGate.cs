@@ -8,8 +8,8 @@ namespace SolidEdgeMcp.AutoEdm
     /// A trava. Quem manda é a guia MCP do Solid Edge:
     ///   leitura — recusada com a guia em "desligado"; sem a guia carregada, só as nativas leem;
     ///   escrita — exige SE_MCP_MODE=write E a guia em "escrita liberada". Estado desconhecido nunca libera.
-    /// Enquanto o AutoEDM tiver os próprios botões, vale o mais restritivo: carregado no SE, ele também precisa
-    /// estar com a escrita liberada. As ferramentas dele ainda são trancadas por ele mesmo, dentro do SE.
+    /// O AutoEDM lê a mesma guia e tranca as ferramentas dele por conta própria, dentro do SE. A versão antiga dele
+    /// tem botões próprios: por isso a ponte também é consultada, e vale o mais restritivo.
     /// </summary>
     internal static class WriteGate
     {
@@ -35,8 +35,8 @@ namespace SolidEdgeMcp.AutoEdm
             var s = Probe();
             if (Opens(s)) return null;
             if (s == BridgeState.Read)
-                return "RECUSADO: " + what + " altera documentos e o AutoEDM está em SOMENTE-LEITURA. Peça ao usuário para clicar em "
-                     + "\"Liberar escrita\" também na aba AutoEDM, grupo MCP. Nenhum agente liga essa chave.";
+                return "RECUSADO: " + what + " altera documentos e o AutoEDM, de versão antiga, está em SOMENTE-LEITURA. Peça ao usuário para clicar em "
+                     + "\"Liberar escrita\" também na aba AutoEDM, grupo MCP, ou atualizar o AutoEDM. Nenhum agente liga essa chave.";
             return "RECUSADO: " + what + " altera documentos e, com o AutoEDM no Solid Edge, vale também a trava da aba dele, que não pôde ser confirmada. "
                  + AutoEdmBridge.Explain(s) + " A escrita só é liberada com a ponte ligada e \"Liberar escrita\" ativo.";
         }

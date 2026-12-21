@@ -165,5 +165,41 @@ Conferido no SE 2026 (226.00.11.04), com o AutoEDM carregado e liberado:
 - Ligar volta em somente leitura. Nesse modo, com a ponte do AutoEDM liberada, `autoedm_chamar` lê (`se_status`) e a
   escrita (`se_nova_peca`) é recusada pela guia, sem chegar ao AutoEDM.
 
-Não conferido no SE: dois SE abertos ao mesmo tempo, montagem e desenho, escrita do AutoEDM com as duas liberações, e
-leitura do `AddIn.Object` desta guia por outro add-in (fase 3).
+Não conferido no SE: dois SE abertos ao mesmo tempo, montagem e desenho.
+
+## Andamento da fase 3 (2026-12-20)
+
+- O AutoEDM lê o **pipe de estado**, não o `AddIn.Object` previsto acima: no pipe dá para conferir que o dono é o próprio
+  Solid Edge, o que fecha o furo do objeto trocado. `AddIn.Object` saiu do add-in.
+- A ponte dele sobe com o add-in e recusa tudo com a guia desligada, ausente ou ilegível (`Mcp/McpGuide.cs` no AutoEDM).
+- Saíram os cinco botões, `McpAutoStart` e `McpAutoWrite`.
+- O servidor ainda consulta a ponte do AutoEDM antes de uma escrita nativa, por causa das versões antigas dele.
+- `autoedm_se_status` recusado termina na linha `estado: {"ponte":"desligada",...}`, que o mod `ponte-autoedm` lê.
+
+Conferido no SE 2026 (226.00.11.04), desligando e religando cada add-in por `AddIn.Connect`:
+
+| Combinação | Resultado |
+|---|---|
+| Guia + AutoEDM novo, escrita liberada | `se_modelar` do AutoEDM criou uma caixa de 40 × 20 × 10 mm; nativas escrevem |
+| Os dois, "Somente leitura" | o próprio AutoEDM lê e recusa escrever |
+| Os dois, "Desligar" | o próprio AutoEDM recusa até leitura |
+| Só o AutoEDM novo | nenhuma ferramenta dele roda, nem de leitura; nativas leem e não escrevem |
+| Só a guia | nativas leem e escrevem; as do AutoEDM não existem |
+| AutoEDM antigo + guia | medido na fase 2: exige as duas liberações |
+| AutoEDM novo + servidor 1.3.1, sem guia | AutoEDM recusa e manda instalar ou atualizar o SolidEdgeMcp |
+
+Achado: com o AutoEDM desligado no gerenciador, o servidor ainda o dava por carregado (deduz pelo log) e recusava a
+escrita nativa. Agora, com a ponte fora do ar, pergunta ao SE (`AddIn.Connect`).
+
+### Defeito visual conhecido: o grupo MCP repetido em "Suplementos"
+
+Os cinco botões aparecem na guia MCP e, pequenos, também em "Suplementos" (SE 2026, 226.00.11.04, peça síncrona).
+São os mesmos comandos: a trava não muda. Causa não encontrada. Tentado em 2026-12-20, sem efeito:
+
+- subir `GuiVersion` para 3 (o SE refaz a guia);
+- trocar o GUID do add-in, para o `Cookie` (primeiros 8 dígitos) ficar negativo como o do AutoEDM;
+- com o SE fechado, gravar em `Version 226\DMPart\Toolbars\Toolbar0` o `RibbonTabID` igual ao `Cookie`, como nos
+  grupos do AutoEDM (o SE tinha gravado um número provisório, 400009). Conferido na abertura seguinte.
+
+Visto ao vivo: cada grupo criado pelo add-in MCP com `AddCommandBarButton` abre uma guia nova; o criado pelo AutoEDM
+entra na guia que ele já tem. Por isso a guia MCP fica com um grupo só.

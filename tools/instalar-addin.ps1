@@ -8,7 +8,8 @@ param([switch]$Remover)
 $ErrorActionPreference = 'Stop'
 if (Get-Process Edge -ErrorAction SilentlyContinue) { Write-Host 'PARADO: feche o Solid Edge e rode de novo.'; exit 1 }
 
-$guid = '{3B0E5E53-6C0B-4C2B-9D1B-6A7C0E4F2D11}'          # McpAddIn.ClassId
+$guid = '{A3D4C7E1-5B28-4F96-8C0D-2E71B9F64A53}'          # McpAddIn.ClassId
+$antigo = '{3B0E5E53-6C0B-4C2B-9D1B-6A7C0E4F2D11}'        # identificador ate 2026-12-20; limpo a cada instalacao
 $progId = 'SolidEdgeMcp.AddIn.McpAddIn'
 $catAddIn = '{26B1D2D1-2B03-11D2-B589-080036E8B802}'      # CATID_SolidEdgeAddIn
 $catEnvs = '{BAD41B8D-18FF-42C9-9611-8A00E6921AE8}'       # todos os ambientes de documento
@@ -17,9 +18,16 @@ $hk = [Microsoft.Win32.Registry]::CurrentUser
 $cls = "Software\Classes\CLSID\$guid"
 
 $hk.DeleteSubKeyTree($cls, $false); $hk.DeleteSubKeyTree("Software\Classes\$progId", $false)
+function Remove-SeKeys([string]$id) {   # o SE anota o add-in na versao e em cada ambiente
+  foreach ($ver in Get-ChildItem 'HKCU:\Software\Siemens\Solid Edge' -ErrorAction SilentlyContinue) {
+    $base = "Software\Siemens\Solid Edge\$($ver.PSChildName)"
+    $hk.DeleteSubKeyTree("$base\AddIns\$id", $false)
+    foreach ($amb in $ver.GetSubKeyNames()) { $hk.DeleteSubKeyTree("$base\$amb\AddIns\$id", $false) }
+  }
+}
+$hk.DeleteSubKeyTree("Software\Classes\CLSID\$antigo", $false); Remove-SeKeys $antigo
 if ($Remover) {
-  Get-ChildItem 'HKCU:\Software\Siemens\Solid Edge' -ErrorAction SilentlyContinue |
-    ForEach-Object { $hk.DeleteSubKeyTree("Software\Siemens\Solid Edge\$($_.PSChildName)\AddIns\$guid", $false) }
+  Remove-SeKeys $guid
   if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
   Write-Host 'REMOVIDO: add-in da guia MCP (registro e pasta). A configuracao e os logs em %LOCALAPPDATA%\SolidEdgeMcp ficam.'
   exit 0

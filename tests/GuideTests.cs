@@ -182,6 +182,35 @@ namespace SolidEdgeMcp.Tests
             }
         }
 
+        [Theory] // ponte fora do ar: só o Solid Edge dizendo "desligado" tira o AutoEDM da conta
+        [InlineData(true, false)] [InlineData(null, false)] [InlineData(false, true)]
+        public void AutoEDM_desligado_no_gerenciador_nao_prende_as_nativas(bool? connected, bool opens)
+        {
+            var old = McpServer.AutoEdmConnected;
+            try
+            {
+                FakeGuide.Set(GuideState.Write);
+                new McpServer(_out, new AutoEdmBridge("SolidEdgeMcp.Test.ausente." + Guid.NewGuid().ToString("N"), () => AddInPresence.Loaded));
+                McpServer.AutoEdmConnected = () => connected;
+                Assert.Equal(opens, WriteGate.Refusal("x") == null);
+                FakeGuide.Set(GuideState.Read);
+                Assert.NotNull(WriteGate.Refusal("x"));
+            }
+            finally { McpServer.AutoEdmConnected = old; }
+        }
+
+        [Fact]
+        public void Status_do_AutoEDM_recusado_termina_na_linha_que_a_barra_de_status_le()
+        {
+            using (var b = new FakeBridge())
+            {
+                FakeGuide.Set(GuideState.Off);
+                var s = Server(b);
+                Assert.EndsWith("estado: {\"ponte\":\"desligada\",\"documento\":null,\"tipo\":null,\"ambiente\":null}", Text(Call(s, "autoedm_se_status")));
+                Assert.DoesNotContain("estado:", Text(Call(s, "se_captura")));
+            }
+        }
+
         [Fact]
         public void Nativa_fora_da_trava_so_status_e_reconectar()
         { Assert.Equal(new[] { "se_reconnect", "se_status" }, Tools.Registry.All().Where(t => t.Ungated).Select(t => t.Name).OrderBy(n => n)); }

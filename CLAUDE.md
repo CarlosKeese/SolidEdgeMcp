@@ -18,7 +18,9 @@ AutoEDM quando a ponte dele está ligada. Uso e ferramentas: `README.md`. Plano 
 - **Trava de escrita:** nativa que altera tem `Writes = true`; caminho ou membro livre passa por `ReadGuard` /
   `WriteGate.Demand`. Quem libera é a guia MCP; estado desconhecido nunca libera.
   Ferramenta que funciona com a guia desligada tem `Ungated = true` (só `se_status` e `se_reconnect`).
-- **A guia só informa.** Nem o pipe de estado nem `AddIn.Object` aceitam pedido que mude o modo: só o clique do usuário.
-- Mudou `addin\Ribbon.xml`: subir `GuiVersion` em `McpAddIn.cs`. Manter um grupo só (dois viraram duas guias no SE 2026).
+- **A guia só informa.** O pipe de estado não lê pedido nenhum: só o clique do usuário muda o modo. O AutoEDM lê o mesmo
+  pipe (`McpGuide.cs`, no Core dele): mudou `GuideProtocol`, conferir lá. Nada em `AddIn.Object`: outro programa o troca.
+- Mudou `addin\Ribbon.xml`: subir `GuiVersion` em `McpAddIn.cs`. Manter um grupo só (dois viraram duas guias no SE 2026). O grupo
+  repetido em "Suplementos" é defeito visual conhecido (`docs/PLANO_GUIA_MCP.md`).
 - **Ponte:** atende um cliente por vez. Cada pedido abre e fecha a conexão; não guardar conexão aberta.
 - O contrato do pipe é do AutoEDM (`BridgeProtocol.cs`, `BridgeCatalog.cs`). Nenhuma ferramenta dele é compilada aqui.

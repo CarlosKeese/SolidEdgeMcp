@@ -8,28 +8,14 @@ using SolidEdgeMcp.Guide;
 
 namespace SolidEdgeMcp.AddIn
 {
-    /// <summary>
-    /// O estado, para outros add-ins lerem dentro do Solid Edge (AddIn.Object). SÓ LEITURA, de propósito: um agente
-    /// alcança este objeto por COM, e qualquer método que mude o modo seria um atalho para a trava.
-    /// </summary>
-    [ComVisible(true)]
-    [ClassInterface(ClassInterfaceType.AutoDispatch)]
-    public sealed class EstadoGuia
-    {
-        private readonly GuideHost _host;
-        internal EstadoGuia(GuideHost host) { _host = host; }
-        public int Contrato { get { return 1; } }
-        /// <summary>"desligado", "leitura" ou "escrita".</summary>
-        public string Modo { get { return GuideProtocol.NameOf(_host.Mode); } }
-        public int Processo { get { return Process.GetCurrentProcess().Id; } }
-    }
-
     [ComVisible(true)]
     [Guid(ClassId)]
     [ProgId(ProgramId)]
     public sealed class McpAddIn : SolidEdgeAddIn
     {
-        public const string ClassId = "3B0E5E53-6C0B-4C2B-9D1B-6A7C0E4F2D11";
+        // Trocado em 2026-12-20 (era 3B0E5E53...) tentando tirar a repetição do grupo em "Suplementos"; não resolveu.
+        // Ver "Defeito visual conhecido" em docs/PLANO_GUIA_MCP.md antes de tentar de novo.
+        public const string ClassId = "A3D4C7E1-5B28-4F96-8C0D-2E71B9F64A53";
         public const string ProgramId = "SolidEdgeMcp.AddIn.McpAddIn";
 
         internal static GuideHost Host;
@@ -38,7 +24,7 @@ namespace SolidEdgeMcp.AddIn
             SolidEdgeFramework.SeConnectMode ConnectMode, SolidEdgeFramework.AddIn AddInInstance)
         {
             base.OnConnection(application, ConnectMode, AddInInstance);
-            AddInEx.GuiVersion = 2; // incrementar ao mudar Ribbon.xml
+            AddInEx.GuiVersion = 3; // incrementar ao mudar Ribbon.xml
             try { AddInInstance.Description = "MCP: acesso do Claude ao Solid Edge"; } catch { }
 
             var me = typeof(McpAddIn).Assembly;
@@ -49,14 +35,13 @@ namespace SolidEdgeMcp.AddIn
             var start = GuideSettings.StartMode;
             Host = new GuideHost(GuideProtocol.PipeFor(pid), Version, start, GuideLog.Write);
             GuideLog.Write("modo inicial: " + GuideProtocol.NameOf(start));
-            try { AddInInstance.Object = new EstadoGuia(Host); }
-            catch (Exception ex) { GuideLog.Write("estado não publicado para outros add-ins: " + ex.Message); }
         }
 
         public override void OnConnectToEnvironment(SolidEdgeFramework.Environment environment, bool firstTime) { }
 
         public override void OnCreateRibbon(RibbonController controller, Guid environmentCategory, bool firstTime)
         {
+            GuideLog.Write("ribbon " + environmentCategory + ", primeira vez=" + firstTime + ", GuiVersion=" + AddInEx.GuiVersion);
             try { controller.Add<McpRibbon>(environmentCategory, firstTime); }
             catch (Exception ex) { GuideLog.Write("ribbon " + environmentCategory + ": " + ex); throw; }
         }

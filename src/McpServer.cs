@@ -29,9 +29,27 @@ namespace SolidEdgeMcp
             _tools = Tools.Registry.All().ToDictionary(t => t.Name);
             _autoEdm = new AutoEdmTools(bridge, _tools.Keys);
             foreach (var t in _autoEdm.Fixed()) _tools.Add(t.Name, t);
-            WriteGate.Probe = bridge.Probe;
+            // O log do AutoEDM não mostra que ele foi desligado no gerenciador de add-ins: aí quem diz é o Solid Edge.
+            WriteGate.Probe = () =>
+            {
+                var s = bridge.Probe();
+                return s == BridgeState.Off && AutoEdmConnected() == false ? BridgeState.NotLoaded : s;
+            };
             if (WriteGate.Guide == null) WriteGate.Guide = AskGuide;
         }
+
+        /// <summary>O AutoEDM está ligado neste Solid Edge? null = não deu para saber. Só na thread das ferramentas (COM).</summary>
+        internal static Func<bool?> AutoEdmConnected = () =>
+        {
+            try
+            {
+                foreach (var a in Com.Se.Items(Com.Se.Get(Com.Se.App(), "AddIns"), 200))
+                    if (string.Equals(Convert.ToString(Com.Se.Get(a, "GUID")).Trim('{', '}'), AutoEdmBridge.AddInGuid, StringComparison.OrdinalIgnoreCase))
+                        return Convert.ToBoolean(Com.Se.Get(a, "Connect"));
+            }
+            catch (Exception ex) { Log.Warn("add-ins do SE: " + Com.ComErrors.Describe(ex)); }
+            return null;
+        };
 
         private static Guide.GuideState AskGuide()
         {
