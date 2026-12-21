@@ -78,3 +78,4 @@ try {
 }
 if ($script:falhas) { Write-Host "$script:falhas falha(s)" -ForegroundColor Red; exit 1 }
 Write-Host 'Instalador: tudo certo.' -ForegroundColor Green
+exit 0      # sem isto sairia o código da última instalação, que falha de propósito
