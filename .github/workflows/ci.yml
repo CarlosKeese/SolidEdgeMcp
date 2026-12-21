@@ -1,0 +1,24 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  pacote:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # Nada aqui precisa do Solid Edge: ponte falsa num pipe real e instalação em pasta temporária.
+      - name: Compilar, testar e empacotar
+        shell: powershell
+        run: ./tools/empacotar.ps1
+      - name: Testar o instalador
+        shell: powershell
+        run: ./tools/testar-instalador.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SolidEdgeMcp
+          path: dist/*.zip

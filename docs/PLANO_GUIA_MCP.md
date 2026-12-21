@@ -1,7 +1,6 @@
 # Plano: guia MCP própria no Solid Edge
 
-> **Estado (2026-12-20):** aprovado pelo Carlos. Fase 1 concluída: medida no SE, add-ins de teste removidos. Próxima: fase 2.
-> Nenhum código dos produtos mudou.
+> **Estado (2026-12-21):** fases 1 a 4 prontas; na 4 falta o teste numa conta nova do Windows. Fase 5 em andamento.
 > Continua o `PLANO_MCP_SEPARADO.md` do repositório AutoEDM, que separou o servidor (fases 1 a 4, concluídas).
 
 ## Objetivo
@@ -150,7 +149,7 @@ Pronto quando: instalar, atualizar e desinstalar funcionarem numa conta do Windo
 | "Desligar" barra também a leitura nativa? | Sim: o botão passa a significar o que diz |
 | Manter `SE_MCP_MODE`, além da guia? | Sim, como trava extra opcional: o instalador grava `write` e quem libera é a guia; `-Leitura` fecha de vez |
 | Nome da guia | "MCP" |
-| Repositório público ou privado? | Começar privado e abrir depois da revisão da fase 5 |
+| Repositório público ou privado? | Público, com licença MIT (decidido em 2026-12-21, depois da revisão) |
 
 ## Andamento da fase 2 (2026-12-20)
 

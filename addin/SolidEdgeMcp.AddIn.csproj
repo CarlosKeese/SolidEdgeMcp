@@ -9,6 +9,8 @@
     <AssemblyName>SolidEdgeMcp.AddIn</AssemblyName>
     <Version>1.4.0</Version>
     <ComVisible>false</ComVisible>
+    <!-- Sem .pdb na distribuição: o DLL levaria o caminho desta máquina. -->
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <Win32Resource>Resources\Guia.res</Win32Resource>
   </PropertyGroup>
   <ItemGroup>

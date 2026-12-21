@@ -29,10 +29,11 @@ function New-Zip([string]$destino, $itens) {
 }
 $dist = Join-Path $raiz 'dist'; New-Item -ItemType Directory -Force $dist | Out-Null
 $net = "$raiz\addin\bin\Release\net48"
+$licencas = [ordered]@{ 'LICENSE.txt' = "$raiz\LICENSE"; 'THIRD-PARTY-NOTICES.txt' = "$raiz\THIRD-PARTY-NOTICES.txt" }
 $mcpb = "$dist\solid-edge-$versao.mcpb"
-New-Zip $mcpb ([ordered]@{ 'manifest.json' = $manifest; 'server/SolidEdgeMcp.exe' = "$raiz\bin\SolidEdgeMcp.exe"; 'server/Interop.SolidEdge.dll' = "$net\Interop.SolidEdge.dll" })
+New-Zip $mcpb ($licencas + [ordered]@{ 'manifest.json' = $manifest; 'server/SolidEdgeMcp.exe' = "$raiz\bin\SolidEdgeMcp.exe"; 'server/Interop.SolidEdge.dll' = "$net\Interop.SolidEdge.dll" })
 $zip = "$dist\SolidEdgeMcp-$versao.zip"
-New-Zip $zip ([ordered]@{
+New-Zip $zip ($licencas + [ordered]@{
   'instalar.cmd' = "$raiz\tools\dist\instalar.cmd"; 'desinstalar.cmd' = "$raiz\tools\dist\desinstalar.cmd"
   'LEIAME.txt' = "$raiz\tools\dist\LEIAME.txt"; 'instalar.ps1' = "$raiz\instalar.ps1"
   'servidor/SolidEdgeMcp.exe' = "$raiz\bin\SolidEdgeMcp.exe"

@@ -2,7 +2,7 @@
 
 Servidor MCP (stdio) para o Solid Edge: ferramentas nativas por COM, de fora do processo, mais as do add-in
 AutoEDM quando a ponte dele está ligada. Uso e ferramentas: `README.md`. Plano e fases:
-`E:\Code\AutoEDM\docs\PLANO_MCP_SEPARADO.md`. Guia própria na ribbon, em andamento: `docs/PLANO_GUIA_MCP.md`.
+`docs/PLANO_MCP_SEPARADO.md` do repositório AutoEDM. Guia própria na ribbon, em andamento: `docs/PLANO_GUIA_MCP.md`.
 
 ## Compilar e testar
 - `build.cmd` (csc do Windows, gera `bin\SolidEdgeMcp.exe`) ou `dotnet build SolidEdgeMcp.csproj -c Release`.
@@ -11,6 +11,8 @@ AutoEDM quando a ponte dele está ligada. Uso e ferramentas: `README.md`. Plano 
   `instalar.ps1` com o SE **fechado**, num terminal do usuário (ele recusa sessão do Claude). Log: `%LOCALAPPDATA%\SolidEdgeMcp\logs\Guia_*.log`.
 - Pacote: `tools\empacotar.ps1` (ZIP e `.mcpb` em `dist\`) e depois `tools\testar-instalador.ps1` (não toca na instalação real).
 - .NET Framework 4.8, **C# 5** em `src\` (limite do `build.cmd`), nenhum pacote NuGet.
+
+- `.github/workflows/ci.yml` roda os dois a cada PR.
 
 ## Regras
 - Assinatura COM não se inventa: skill `solid-edge-com` antes de mexer em chamada.

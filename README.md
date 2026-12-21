@@ -16,6 +16,8 @@ Claude Desktop ──stdio/JSON-RPC──► SolidEdgeMcp.exe (x64, STA) ──C
 
 ## Instalação
 
+Ainda não há versão para baixar: gere o ZIP com `tools\empacotar.ps1` (veja "Gerar o pacote").
+
 1. Extraia `SolidEdgeMcp-<versão>.zip` inteiro numa pasta sua.
 2. Feche o Solid Edge e dê dois cliques em `instalar.cmd`. Não precisa de administrador.
 3. Feche o Claude **por completo** (inclusive perto do relógio) e abra de novo.
@@ -66,7 +68,7 @@ powershell -ExecutionPolicy Bypass -File tools\testar-instalador.ps1  # instala 
 | `autoedm_chamar` | executa uma ferramenta do AutoEDM pelo nome | o add-in decide |
 | `se_save_copy_as` | `SaveCopyAs` do doc ativo (não renomeia a peça dentro da montagem como faria o `SaveAs`) | sim |
 
-### Com o add-in AutoEDM
+### Com o add-in [AutoEDM](https://github.com/CarlosKeese/AutoEDM)
 
 Com o AutoEDM carregado no Solid Edge, as ferramentas do add-in aparecem na lista com
 `[AutoEDM]` na descrição. A lista vem do add-in que está rodando. Nome repetido ganha o prefixo `autoedm_`
@@ -189,6 +191,11 @@ flush, axial, com offset), `se_relations` e `se_unground`, conferidos pela posi�
 ferramenta de 23 s rodando, aviso a cada 5 s, cancelamento na fila (nada chegou ao SE) e em andamento (terminou, sem
 resposta). Não testado: montagem com peças giradas e submontagens.
 
+## Licença
+
+MIT (`LICENSE`). O pacote inclui duas bibliotecas da Solid Edge Community, também MIT (`THIRD-PARTY-NOTICES.txt`).
+Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens nem com a Anthropic.
+
 ## Histórico
 
 - **1.4.0** (em desenvolvimento) — guia MCP própria no Solid Edge, dona da trava. **Sem o add-in da guia instalado, a
@@ -196,7 +203,7 @@ resposta). Não testado: montagem com peças giradas e submontagens.
 - **1.3.1** (20/12/2026) — corrige a descrição do sinal de `offset_mm` no `se_relate`.
 - **1.3.0** (20/12/2026) — protocolo 2026-07-28, cancelamento, progresso periódico e leitura do stdin durante uma
   ferramenta. Substitui o `AutoEDM.Mcp`. `install.ps1 -ClaudeCode`.
-- **1.2.0** (20/12/2026) — projeto próprio em `E:\Code\SolidEdgeMcp`. Conecta à ponte do AutoEDM e oferece as
+- **1.2.0** (20/12/2026) — projeto próprio. Conecta à ponte do AutoEDM e oferece as
   ferramentas dele; a trava da ribbon vale para as nativas. Corrige um furo na somente-leitura: `se_get` com um
   método no caminho (`doc.Save()`) o executava.
 - **1.1.2** (04/10/2026) — corrige o conector que caía com *"Connection closed"* desde a 1.1.1:
