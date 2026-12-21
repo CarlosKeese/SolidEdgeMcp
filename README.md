@@ -11,37 +11,34 @@ Claude Desktop ──stdio/JSON-RPC──► SolidEdgeMcp.exe (x64, STA) ──C
 - C# puro, **.NET Framework 4.8** (já vem no Windows), nenhum pacote NuGet. Compila com o
   `csc.exe` que vem no Windows (`build.cmd`), sem precisar do Visual Studio.
 - Conecta à instância **já aberta** pela Running Object Table. Não abre um SE novo.
-- **Somente-leitura por padrão.** A escrita exige `SE_MCP_MODE=write` **e** o botão "Liberar escrita" da guia MCP
-  do Solid Edge.
+- **Somente-leitura por padrão.** A escrita só funciona depois do botão "Liberar escrita" da guia MCP do Solid Edge
+  (e com `SE_MCP_MODE=write`, que o instalador já grava).
 
-## Instalação (escolha uma)
+## Instalação
 
-**A. Pacote.** Arraste o `.mcpb` de `dist\` para Claude Desktop → Configurações → Extensões (no Windows,
-dois cliques podem não abrir nada). A tela de instalação mostra o botão
-*Permitir alterações*: deixe-o desligado no começo.
+1. Extraia `SolidEdgeMcp-<versão>.zip` inteiro numa pasta sua.
+2. Feche o Solid Edge e dê dois cliques em `instalar.cmd`. Não precisa de administrador.
+3. Feche o Claude **por completo** (inclusive perto do relógio) e abra de novo.
+4. Com um documento aberto no Solid Edge, peça: *"chame se_status"*.
 
-**B. Script.** Na pasta do pacote:
+O instalador copia o servidor para `%LOCALAPPDATA%\SolidEdgeMcp`, registra a guia **MCP** no Solid Edge e liga o Claude:
+se a extensão "Solid Edge" já existe, troca o servidor dela; senão, grava `solid-edge` no `claude_desktop_config.json`
+(com `.bak`, sem mexer nos outros servidores). Para atualizar, rode o `instalar.cmd` da versão nova.
+
+Remover: "Aplicativos instalados" do Windows, ou `desinstalar.cmd`. A extensão do Claude se remove no próprio Claude.
+
+Opções, num terminal: `instalar.cmd -Leitura` (o Claude nunca altera, nem com a guia liberada), `-Escrita` (desfaz) e
+`-ClaudeCode` (registra também no Claude Code do terminal e do VS Code; dentro do app do Claude não precisa).
+
+Alternativas para a ligação com o Claude, com a guia já instalada: arrastar o `.mcpb` da pasta `claude\` para
+Configurações → Extensões e ligar *Permitir alterações*, ou usar `claude_desktop_config.example.json` como modelo.
+
+### Gerar o pacote
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\install.ps1          # somente-leitura
-powershell -ExecutionPolicy Bypass -File .\install.ps1 -Write   # com escrita
+powershell -ExecutionPolicy Bypass -File tools\empacotar.ps1          # compila, testa e grava em dist\
+powershell -ExecutionPolicy Bypass -File tools\testar-instalador.ps1  # instala o ZIP numa pasta temporária e confere
 ```
-
-O script copia o exe para `%LOCALAPPDATA%\SolidEdgeMcp\bin` e acrescenta a entrada
-`solid-edge` em `%APPDATA%\Claude\claude_desktop_config.json`. Ele guarda um `.bak` do
-arquivo e preserva os outros servidores.
-
-No Claude Code (terminal e VS Code), use `-ClaudeCode`, com ou sem `-Write`: registra `solid-edge` para todas as
-pastas e não mexe no Desktop. Dentro do app do Claude a extensão já basta.
-
-**C. Manual.** Use `claude_desktop_config.example.json` como modelo (Claude → Configurações →
-Desenvolvedor → Editar configuração).
-
-Depois de instalar, feche o Claude Desktop **por completo** (inclusive na bandeja) e abra de
-novo. Com o Solid Edge aberto, peça: *"chame se_status"*.
-
-> Recompilar: `build.cmd` gera `bin\SolidEdgeMcp.exe`. Feche o Claude antes, porque ele mantém o exe
-> aberto (mesma armadilha da pasta de deploy dos add-ins), e rode `install.ps1` de novo.
 
 ## Ferramentas
 
@@ -93,13 +90,6 @@ O add-in de `addin\` cria a guia **MCP** no Solid Edge: Ligar, Somente leitura, 
 O AutoEDM obedece à mesma guia. Uma versão antiga dele, que ainda tem botões de MCP na aba AutoEDM, exige a liberação
 nas duas. O Solid Edge só
 carrega add-ins com um documento aberto: sem nenhum, a guia não existe e a escrita fica recusada.
-
-Instalar o add-in (por usuário, sem administrador, com o Solid Edge fechado; `-Remover` desfaz):
-
-```powershell
-dotnet build addin\SolidEdgeMcp.AddIn.csproj -c Release
-powershell -ExecutionPolicy Bypass -File tools\instalar-addin.ps1
-```
 
 ### Pedidos em andamento
 
@@ -202,7 +192,7 @@ resposta). Não testado: montagem com peças giradas e submontagens.
 ## Histórico
 
 - **1.4.0** (em desenvolvimento) — guia MCP própria no Solid Edge, dona da trava. **Sem o add-in da guia instalado, a
-  escrita passa a ser recusada**; antes bastava `SE_MCP_MODE=write`.
+  escrita passa a ser recusada**; antes bastava `SE_MCP_MODE=write`. Instalador único, com desinstalador.
 - **1.3.1** (20/12/2026) — corrige a descrição do sinal de `offset_mm` no `se_relate`.
 - **1.3.0** (20/12/2026) — protocolo 2026-07-28, cancelamento, progresso periódico e leitura do stdin durante uma
   ferramenta. Substitui o `AutoEDM.Mcp`. `install.ps1 -ClaudeCode`.

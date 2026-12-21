@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Add-in do Solid Edge com a guia MCP. Registro por usuário: tools\instalar-addin.ps1. -->
+  <!-- Add-in do Solid Edge com a guia MCP. Registro por usuário: instalar.ps1. -->
   <PropertyGroup>
     <OutputType>Library</OutputType>
     <TargetFramework>net48</TargetFramework>

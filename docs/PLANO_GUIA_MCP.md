@@ -148,14 +148,14 @@ Pronto quando: instalar, atualizar e desinstalar funcionarem numa conta do Windo
 | Pergunta | Recomendação |
 |---|---|
 | "Desligar" barra também a leitura nativa? | Sim: o botão passa a significar o que diz |
-| Manter `SE_MCP_MODE`, além da guia? | Sim, até a fase 4; depois avaliar se duas chaves ainda ajudam |
+| Manter `SE_MCP_MODE`, além da guia? | Sim, como trava extra opcional: o instalador grava `write` e quem libera é a guia; `-Leitura` fecha de vez |
 | Nome da guia | "MCP" |
 | Repositório público ou privado? | Começar privado e abrir depois da revisão da fase 5 |
 
 ## Andamento da fase 2 (2026-12-20)
 
 Add-in em `addin/` (`GuideHost` é o dono do estado), contrato e cliente em `src/Guide/`, trava em
-`src/AutoEdm/WriteGate.cs`, tabela da trava em `tests/GuideTests.cs`, instalador em `tools/instalar-addin.ps1`. O pipe
+`src/AutoEdm/WriteGate.cs`, tabela da trava em `tests/GuideTests.cs`, instalador em `tools/instalar-addin.ps1` (hoje `instalar.ps1`). O pipe
 leva o PID do SE (`SolidEdgeMcp.Guia.<pid>`), só informa, e o servidor confere quem o hospeda. 93 testes.
 
 Conferido no SE 2026 (226.00.11.04), com o AutoEDM carregado e liberado:
@@ -191,6 +191,9 @@ Conferido no SE 2026 (226.00.11.04), desligando e religando cada add-in por `Add
 Achado: com o AutoEDM desligado no gerenciador, o servidor ainda o dava por carregado (deduz pelo log) e recusava a
 escrita nativa. Agora, com a ponte fora do ar, pergunta ao SE (`AddIn.Connect`).
 
+Em 2026-12-21, pelo conector 1.4.0 instalado no Claude: leitura e escrita em peça (nativa e AutoEDM); em montagem e em
+desenho, uma guia MCP só, as nativas criam e o AutoEDM lê e fecha documento. Falta conferir dois SE abertos.
+
 ### Defeito visual conhecido: o grupo MCP repetido em "Suplementos"
 
 Os cinco botões aparecem na guia MCP e, pequenos, também em "Suplementos" (SE 2026, 226.00.11.04, peça síncrona).
@@ -203,3 +206,20 @@ São os mesmos comandos: a trava não muda. Causa não encontrada. Tentado em 20
 
 Visto ao vivo: cada grupo criado pelo add-in MCP com `AddCommandBarButton` abre uma guia nova; o criado pelo AutoEDM
 entra na guia que ele já tem. Por isso a guia MCP fica com um grupo só.
+
+## Andamento da fase 4 (2026-12-21)
+
+- `instalar.ps1` (com `instalar.cmd` e `desinstalar.cmd` no ZIP) substitui `install.ps1` e `tools/instalar-addin.ps1`:
+  servidor, guia e conexão com o Claude. Entra em "Aplicativos instalados" do Windows.
+- Extensão do Claude: o servidor dela é trocado no lugar, mesmo em uso. O número de versão que o Claude mostra na tela
+  de extensões é o do pacote arrastado por último e não muda.
+- O `Interop.SolidEdge.dll` passa a ir ao lado do servidor. Sem ele, numa máquina sem o cache do NuGet, as ferramentas
+  que montam listas tipadas (`se_new_block`, por exemplo) cairiam numa rota não validada.
+- Instalar de dentro de uma sessão do Claude é recusado (variável `CLAUDECODE`).
+- `tools/testar-instalador.ps1`: 17 conferências em pasta temporária (conta sem Claude, com outro servidor, extensão em
+  uso, atualizar, remover, configuração inválida, pacote incompleto).
+
+Conferido nesta máquina, com o `instalar.cmd` do pacote rodado pelo usuário: servidor, extensão, guia e registro iguais aos
+do pacote, e `se_new_block` com o Interop instalado ao lado do servidor.
+
+Falta: uma conta do Windows que nunca teve o projeto.

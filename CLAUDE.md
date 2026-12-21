@@ -8,7 +8,8 @@ AutoEDM quando a ponte dele está ligada. Uso e ferramentas: `README.md`. Plano 
 - `build.cmd` (csc do Windows, gera `bin\SolidEdgeMcp.exe`) ou `dotnet build SolidEdgeMcp.csproj -c Release`.
 - `dotnet test tests\SolidEdgeMcp.Tests.csproj -c Release`: ponte falsa num pipe real, não precisa do SE.
 - Add-in da guia MCP (`addin\`, net48, fora do `build.cmd`): `dotnet build addin\SolidEdgeMcp.AddIn.csproj -c Release` e
-  `tools\instalar-addin.ps1` com o SE **fechado**. Log: `%LOCALAPPDATA%\SolidEdgeMcp\logs\Guia_*.log`.
+  `instalar.ps1` com o SE **fechado**, num terminal do usuário (ele recusa sessão do Claude). Log: `%LOCALAPPDATA%\SolidEdgeMcp\logs\Guia_*.log`.
+- Pacote: `tools\empacotar.ps1` (ZIP e `.mcpb` em `dist\`) e depois `tools\testar-instalador.ps1` (não toca na instalação real).
 - .NET Framework 4.8, **C# 5** em `src\` (limite do `build.cmd`), nenhum pacote NuGet.
 
 ## Regras
