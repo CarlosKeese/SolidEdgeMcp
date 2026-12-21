@@ -61,6 +61,7 @@ namespace SolidEdgeMcp.AutoEdm
     internal sealed class AutoEdmBridge
     {
         public const string DefaultPipeName = "AutoEDM.Bridge.v1";
+        public const string AddInGuid = "B8F2B1E6-3C7A-4E2D-9A11-7E5A2C4D9F01";
         public const string CatalogRequest = "autoedm_catalogo";
         private const int ContractVersion = 1;
 
@@ -78,7 +79,8 @@ namespace SolidEdgeMcp.AutoEdm
 
         /// <summary>Pede algo à ponte. Levanta BridgeDownException quando ela não responde.</summary>
         /// <param name="answerTimeoutMs">Timeout.Infinite para ferramenta: criar eletrodos leva minutos.</param>
-        public BridgeReply Send(string tool, string argsJson, int connectTimeoutMs, int answerTimeoutMs, Action<string> onProgress)
+        /// <param name="admit">Recebe o processo que hospeda a ponte, antes de o pedido sair; devolve o motivo da recusa, ou null.</param>
+        public BridgeReply Send(string tool, string argsJson, int connectTimeoutMs, int answerTimeoutMs, Action<string> onProgress, Func<int, string> admit = null)
         {
             // Asynchronous: sem isto, fechar o pipe não interrompe uma leitura pendente.
             using (var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous))
@@ -91,6 +93,9 @@ namespace SolidEdgeMcp.AutoEdm
                     throw new BridgeDownException(BridgeState.NoAnswer,
                         "A ponte do AutoEDM recusou a conexão: o Solid Edge e o Claude estão em níveis de privilégio diferentes (um como administrador).");
                 }
+
+                var no = admit == null ? null : admit(Guide.GuideClient.OwnerOf(pipe));
+                if (no != null) return new BridgeReply { Ok = false, Text = no };
 
                 try
                 {
@@ -195,9 +200,9 @@ namespace SolidEdgeMcp.AutoEdm
                 case BridgeState.NoAnswer:
                     return "A ponte do AutoEDM está no ar, mas não respondeu a tempo. O Solid Edge deve estar no meio de uma operação ou com uma caixa de diálogo aberta.";
                 case BridgeState.Off:
-                    return "O add-in AutoEDM está carregado, mas a ponte está DESLIGADA. Quem liga é o usuário: aba AutoEDM, grupo MCP, \"Ligar ponte\".";
+                    return "O add-in AutoEDM está carregado, mas a ponte dele não está no ar. Causas comuns: outro Solid Edge aberto já a hospeda, ou o AutoEDM é de uma versão antiga, em que o usuário a liga na aba AutoEDM (grupo MCP, \"Ligar ponte\").";
                 case BridgeState.NotLoaded:
-                    return "O AutoEDM está instalado, mas não está carregado agora: abra o Solid Edge e um documento, e ligue a ponte (aba AutoEDM, grupo MCP, \"Ligar ponte\").";
+                    return "O AutoEDM está instalado, mas não está carregado agora: abra o Solid Edge e um documento.";
                 case BridgeState.NotInstalled:
                     return "O AutoEDM não está instalado neste computador. As ferramentas nativas do Solid Edge funcionam sem ele.";
                 default:

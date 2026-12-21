@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using SolidEdgeMcp.AutoEdm;
+using SolidEdgeMcp.Guide;
 using SolidEdgeMcp.Com;
 
 namespace SolidEdgeMcp.Tools
@@ -18,8 +19,9 @@ namespace SolidEdgeMcp.Tools
             {
                 Name = "se_status",
                 Title = "Status do Solid Edge",
-                Description = "Conecta ao Solid Edge aberto (ROT) e informa versão, documentos abertos, documento ativo, modo de modelagem (síncrono/ordenado), modo do conector (leitura/escrita) e onde estão log e dump da API. Chame primeiro.",
+                Description = "Conecta ao Solid Edge aberto (ROT) e informa versão, documentos abertos, documento ativo, modo de modelagem (síncrono/ordenado), estado da guia MCP, modo do conector (leitura/escrita) e onde estão log e dump da API. Chame primeiro.",
                 InputSchema = Schema.Object(),
+                Ungated = true,
                 Handler = a => Status()
             };
             yield return new ToolDef
@@ -28,6 +30,7 @@ namespace SolidEdgeMcp.Tools
                 Title = "Reconectar",
                 Description = "Descarta a conexão e todos os handles e reconecta ao Solid Edge. Use após RPC_E_DISCONNECTED ou depois de reabrir o SE.",
                 InputSchema = Schema.Object(),
+                Ungated = true,
                 Handler = a => { Se.Release(); return Status(); }
             };
             yield return new ToolDef
@@ -86,12 +89,13 @@ namespace SolidEdgeMcp.Tools
                 { "connectorMode", Config.AllowWrite ? "ESCRITA (SE_MCP_MODE=write)" : "somente-leitura" },
                 { "connectorVersion", Program.ServerVersion },
             };
-            if (WriteGate.Probe != null)
-            {
-                var bridge = WriteGate.Probe();
-                r["autoedm"] = AutoEdmBridge.Explain(bridge);
-                r["writeAllowed"] = Config.AllowWrite && WriteGate.Opens(bridge);
-            }
+            var guide = WriteGate.AskGuide();
+            r["guiaMcp"] = GuideClient.Explain(guide);
+            // "Desligado" barra também a leitura dos documentos, e a do AutoEDM.
+            if (guide == GuideState.Off) { r["writeAllowed"] = false; return r; }
+            var bridge = WriteGate.Probe == null ? BridgeState.NotInstalled : WriteGate.Probe();
+            r["autoedm"] = AutoEdmBridge.Explain(bridge);
+            r["writeAllowed"] = Config.AllowWrite && guide == GuideState.Write && WriteGate.Opens(bridge);
             var docs = Se.TryGet(app, "Documents");
             var list = new List<object>();
             foreach (var d in Se.Items(docs, 100)) list.Add(Seh.DocSummary(d));

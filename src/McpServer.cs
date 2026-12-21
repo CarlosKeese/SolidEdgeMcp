@@ -29,7 +29,34 @@ namespace SolidEdgeMcp
             _tools = Tools.Registry.All().ToDictionary(t => t.Name);
             _autoEdm = new AutoEdmTools(bridge, _tools.Keys);
             foreach (var t in _autoEdm.Fixed()) _tools.Add(t.Name, t);
-            WriteGate.Probe = bridge.Probe;
+            // O log do AutoEDM não mostra que ele foi desligado no gerenciador de add-ins: aí quem diz é o Solid Edge.
+            WriteGate.Probe = () =>
+            {
+                var s = bridge.Probe();
+                return s == BridgeState.Off && AutoEdmConnected() == false ? BridgeState.NotLoaded : s;
+            };
+            if (WriteGate.Guide == null) WriteGate.Guide = AskGuide;
+        }
+
+        /// <summary>O AutoEDM está ligado neste Solid Edge? null = não deu para saber. Só na thread das ferramentas (COM).</summary>
+        internal static Func<bool?> AutoEdmConnected = () =>
+        {
+            try
+            {
+                foreach (var a in Com.Se.Items(Com.Se.Get(Com.Se.App(), "AddIns"), 200))
+                    if (string.Equals(Convert.ToString(Com.Se.Get(a, "GUID")).Trim('{', '}'), AutoEdmBridge.AddInGuid, StringComparison.OrdinalIgnoreCase))
+                        return Convert.ToBoolean(Com.Se.Get(a, "Connect"));
+            }
+            catch (Exception ex) { Log.Warn("add-ins do SE: " + Com.ComErrors.Describe(ex)); }
+            return null;
+        };
+
+        private static Guide.GuideState AskGuide()
+        {
+            int pid;
+            try { pid = Com.Se.ProcessId(); }
+            catch (Exception ex) { Log.Warn("guia MCP: " + Com.ComErrors.Describe(ex)); return Guide.GuideState.NoSolidEdge; }
+            return Guide.GuideClient.Ask(pid);
         }
 
         /// <summary>Nativas e fixas primeiro, sempre na mesma ordem; depois as do AutoEDM, se a ponte as entregar.</summary>
@@ -182,10 +209,11 @@ namespace SolidEdgeMcp
             if (tool == null)
                 return ToolText("Ferramenta desconhecida: " + name + ". Se ela é do AutoEDM, chame " + AutoEdmTools.ListTool + " para ver o estado da ponte.", true);
 
-            // Ferramenta do AutoEDM: quem confere a trava é o add-in, dentro do Solid Edge.
-            if (tool.Writes && !tool.Remote)
+            // As do AutoEDM são conferidas em AutoEdmTools.Call, pelo Solid Edge que hospeda a ponte dele.
+            if (!tool.Remote && !tool.Ungated)
             {
-                var refusal = WriteGate.Refusal("a ferramenta '" + name + "'");
+                var what = "a ferramenta '" + name + "'";
+                var refusal = tool.Writes ? WriteGate.Refusal(what) : WriteGate.ReadRefusal(what);
                 if (refusal != null) { Log.Warn("<- " + name + " recusada: " + refusal); return ToolText(refusal, true); }
             }
 
@@ -269,7 +297,9 @@ namespace SolidEdgeMcp
 
     internal sealed class ToolDef
     {
-        /// <summary>Executada pelo add-in do AutoEDM: a trava de escrita é dele, não do WriteGate.</summary>
+        /// <summary>Não toca no modelo: funciona com a guia MCP em "desligado".</summary>
+        public bool Ungated;
+        /// <summary>Executada pelo add-in do AutoEDM, que também confere a própria trava.</summary>
         public bool Remote;
         /// <summary>Nome no add-in, quando difere de Name (nome repetido).</summary>
         public string RealName;
@@ -297,7 +327,7 @@ namespace SolidEdgeMcp
                 { "name", Name },
                 { "title", Title ?? Name },
                 { "description", Description + (Writes && !Remote
-                    ? " [ALTERA DOCUMENTOS — exige SE_MCP_MODE=write e, com o AutoEDM no Solid Edge, \"Liberar escrita\" na ribbon]" : "") },
+                    ? " [ALTERA DOCUMENTOS — exige SE_MCP_MODE=write e \"Liberar escrita\" na guia MCP do Solid Edge]" : "") },
                 { "inputSchema", InputSchema ?? Schema.Object() },
                 { "annotations", hints }
             };

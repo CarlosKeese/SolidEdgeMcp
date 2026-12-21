@@ -1,0 +1,24 @@
+﻿SolidEdgeMcp - liga o Claude ao Solid Edge
+
+INSTALAR OU ATUALIZAR
+1. Extraia o ZIP inteiro numa pasta sua.
+2. Feche o Solid Edge.
+3. Dê dois cliques em instalar.cmd. Não precisa de administrador.
+4. Feche o Claude por completo, inclusive perto do relógio, e abra de novo.
+5. Abra um documento no Solid Edge: a guia MCP aparece na faixa de opções.
+
+O QUE O CLAUDE PODE FAZER
+Quem decide é você, na guia MCP. Ela começa em somente leitura.
+- Somente leitura: o Claude lê, mas não altera nada.
+- Liberar escrita: o Claude pode criar e alterar documentos.
+- Desligar: o Claude não lê nem altera.
+
+SE AS FERRAMENTAS NÃO APARECEREM NO CLAUDE
+Arraste o arquivo da pasta claude\ (.mcpb) para Configurações > Extensões e ligue "Permitir alterações".
+A guia MCP continua mandando.
+
+REMOVER
+Aplicativos instalados do Windows > SolidEdgeMcp, ou desinstalar.cmd.
+Se você instalou a extensão "Solid Edge" no Claude, remova-a em Configurações > Extensões.
+
+Logs, para suporte: %LOCALAPPDATA%\SolidEdgeMcp\logs

@@ -14,6 +14,7 @@ namespace SolidEdgeMcp.AutoEdm
     /// </summary>
     internal sealed class AutoEdmTools
     {
+        private const string OffState = "estado: {\"ponte\":\"desligada\",\"documento\":null,\"tipo\":null,\"ambiente\":null}";
         public const string ListTool = "autoedm_ferramentas";
         public const string CallTool = "autoedm_chamar";
         /// <summary>Prefixo da ferramenta do AutoEDM cujo nome já é de uma nativa (hoje, só se_status).</summary>
@@ -48,7 +49,7 @@ namespace SolidEdgeMcp.AutoEdm
                 Name = CallTool,
                 Title = "Chamar ferramenta do AutoEDM",
                 Description = "Executa uma ferramenta do AutoEDM pelo nome dado por " + ListTool + ". Se ela já aparece na sua lista, chame-a direto. "
-                    + "As que alteram o modelo só funcionam com \"Liberar escrita\" ativo na ribbon do AutoEDM; quem confere é o add-in.",
+                    + "As que alteram o modelo só funcionam com \"Liberar escrita\" ativo na guia MCP do Solid Edge.",
                 InputSchema = Schema.Object("ferramenta!", Schema.Str("Nome da ferramenta do AutoEDM"),
                                             "argumentos", new Dictionary<string, object> { { "type", "object" }, { "description", "Argumentos da ferramenta, conforme o schema dela" } }),
                 Remote = true,
@@ -60,6 +61,7 @@ namespace SolidEdgeMcp.AutoEdm
                     object args;
                     if (a.TryGetValue("argumentos", out args) && args != null && !(args is Dictionary<string, object>))
                         throw new Com.SeToolException("'argumentos' tem de ser um objeto JSON.");
+                    if (_remote.Count == 0) Refresh(); // para saber se ela escreve
                     return Call(RealName(name), Json.Obj(a, "argumentos"), progress);
                 }
             };
@@ -121,7 +123,7 @@ namespace SolidEdgeMcp.AutoEdm
                     RealName = real,
                     Title = "AutoEDM: " + real,
                     Description = "[AutoEDM] " + Json.Str(s, "description", "")
-                        + (writes ? "\n\nESCREVE: só funciona com \"Liberar escrita\" ativo na ribbon do AutoEDM." : ""),
+                        + (writes ? "\n\nESCREVE: só funciona com \"Liberar escrita\" ativo na guia MCP do Solid Edge." : ""),
                     InputSchema = schema ?? Schema.Object(),
                     Writes = writes,
                     Additive = Json.Bool(s, "additive", false),
@@ -149,7 +151,16 @@ namespace SolidEdgeMcp.AutoEdm
         {
             try
             {
-                var r = _bridge.Send(real, Json.Serialize(args ?? new Dictionary<string, object>()), 3000, Timeout.Infinite, progress);
+                // Fora do catálogo = ESCREVE: um nome desconhecido não passa por leitura.
+                var known = _remote.FirstOrDefault(t => string.Equals(t.RealName, real, StringComparison.OrdinalIgnoreCase));
+                var writes = known == null || known.Writes;
+                var r = _bridge.Send(real, Json.Serialize(args ?? new Dictionary<string, object>()), 3000, Timeout.Infinite, progress,
+                    pid =>
+                    {
+                        var no = WriteGate.RemoteRefusal("a ferramenta '" + real + "' do AutoEDM", writes, pid);
+                        // Mesma última linha do se_status do add-in: a barra de status (mod ponte-autoedm) lê só ela.
+                        return no != null && real == "se_status" ? no + "\n\n" + OffState : no;
+                    });
                 return new ToolResult { Text = r.Text ?? "(a ponte respondeu sem texto)", IsError = !r.Ok, ImageBase64 = r.ImageBase64, ImageMime = r.ImageMime };
             }
             catch (BridgeDownException ex) { return new ToolResult { Text = ex.Message, IsError = true }; }

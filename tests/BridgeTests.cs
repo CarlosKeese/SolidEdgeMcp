@@ -8,6 +8,7 @@ using System.Text;
 using System.Threading;
 using SolidEdgeMcp.AutoEdm;
 using SolidEdgeMcp.Com;
+using SolidEdgeMcp.Guide;
 using Xunit;
 
 [assembly: CollectionBehavior(DisableTestParallelization = true)]
@@ -92,8 +93,8 @@ namespace SolidEdgeMcp.Tests
         private readonly StringWriter _out = new StringWriter();
         private int _read;
 
-        public BridgeTests() { Config.AllowWrite = true; }
-        public void Dispose() { Config.AllowWrite = false; WriteGate.Probe = null; }
+        public BridgeTests() { Config.AllowWrite = true; FakeGuide.Set(GuideState.Write); }
+        public void Dispose() { Config.AllowWrite = false; WriteGate.Probe = null; FakeGuide.Reset(); }
 
         private McpServer Server(string pipe, AddInPresence presence = AddInPresence.Loaded)
         {
@@ -302,6 +303,7 @@ namespace SolidEdgeMcp.Tests
         {
             using (var b = new FakeBridge())
             {
+                FakeGuide.Reset();
                 var data = Path.Combine(Path.GetTempPath(), NoPipe());
                 var psi = new ProcessStartInfo(typeof(McpServer).Assembly.Location)
                 { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, StandardOutputEncoding = new UTF8Encoding(false) };
@@ -318,7 +320,7 @@ namespace SolidEdgeMcp.Tests
                     if (!p.WaitForExit(20000)) { p.Kill(); Assert.Fail("o servidor não encerrou"); }
                     var lines = read.Result.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
                     Assert.Equal(3, lines.Length);
-                    Assert.Contains("2025-11-25", lines[0]); Assert.Contains("se_criar_eletrodos", lines[1]); Assert.Contains("Liberar escrita", lines[2]);
+                    Assert.Contains("2025-11-25", lines[0]); Assert.Contains("se_criar_eletrodos", lines[1]); Assert.Contains("\"isError\":true", lines[2]); // com ou sem SE aberto: esta guia nunca está liberada para a ponte falsa
                 }
                 try { Directory.Delete(data, true); } catch { }
             }

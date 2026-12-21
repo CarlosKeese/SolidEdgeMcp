@@ -2,18 +2,28 @@
 
 Servidor MCP (stdio) para o Solid Edge: ferramentas nativas por COM, de fora do processo, mais as do add-in
 AutoEDM quando a ponte dele está ligada. Uso e ferramentas: `README.md`. Plano e fases:
-`E:\Code\AutoEDM\docs\PLANO_MCP_SEPARADO.md`.
+`docs/PLANO_MCP_SEPARADO.md` do repositório AutoEDM. Guia própria na ribbon, em andamento: `docs/PLANO_GUIA_MCP.md`.
 
 ## Compilar e testar
 - `build.cmd` (csc do Windows, gera `bin\SolidEdgeMcp.exe`) ou `dotnet build SolidEdgeMcp.csproj -c Release`.
 - `dotnet test tests\SolidEdgeMcp.Tests.csproj -c Release`: ponte falsa num pipe real, não precisa do SE.
+- Add-in da guia MCP (`addin\`, net48, fora do `build.cmd`): `dotnet build addin\SolidEdgeMcp.AddIn.csproj -c Release` e
+  `instalar.ps1` com o SE **fechado**, num terminal do usuário (ele recusa sessão do Claude). Log: `%LOCALAPPDATA%\SolidEdgeMcp\logs\Guia_*.log`.
+- Pacote: `tools\empacotar.ps1` (ZIP e `.mcpb` em `dist\`) e depois `tools\testar-instalador.ps1` (não toca na instalação real).
 - .NET Framework 4.8, **C# 5** em `src\` (limite do `build.cmd`), nenhum pacote NuGet.
+
+- `.github/workflows/ci.yml` roda os dois a cada PR.
 
 ## Regras
 - Assinatura COM não se inventa: skill `solid-edge-com` antes de mexer em chamada.
 - stdout é só do protocolo. Toda chamada COM roda na thread STA do `Main` (`Dispatcher.Run`);
   a thread que lê o stdin responde o resto na hora (`Dispatcher.Post`).
 - **Trava de escrita:** nativa que altera tem `Writes = true`; caminho ou membro livre passa por `ReadGuard` /
-  `WriteGate.Demand`. Estado da ponte desconhecido nunca libera.
+  `WriteGate.Demand`. Quem libera é a guia MCP; estado desconhecido nunca libera.
+  Ferramenta que funciona com a guia desligada tem `Ungated = true` (só `se_status` e `se_reconnect`).
+- **A guia só informa.** O pipe de estado não lê pedido nenhum: só o clique do usuário muda o modo. O AutoEDM lê o mesmo
+  pipe (`McpGuide.cs`, no Core dele): mudou `GuideProtocol`, conferir lá. Nada em `AddIn.Object`: outro programa o troca.
+- Mudou `addin\Ribbon.xml`: subir `GuiVersion` em `McpAddIn.cs`. Manter um grupo só (dois viraram duas guias no SE 2026). O grupo
+  repetido em "Suplementos" é defeito visual conhecido (`docs/PLANO_GUIA_MCP.md`).
 - **Ponte:** atende um cliente por vez. Cada pedido abre e fecha a conexão; não guardar conexão aberta.
 - O contrato do pipe é do AutoEDM (`BridgeProtocol.cs`, `BridgeCatalog.cs`). Nenhuma ferramenta dele é compilada aqui.
