@@ -1,6 +1,6 @@
 # Plano: guia MCP própria no Solid Edge
 
-> **Estado (2026-12-21):** fases 1 a 4 prontas; o teste numa conta nova do Windows foi dispensado pelo usuário (não feito). Fase 5: versão 1.4.0 publicada e PR do AutoEDM mesclado. 1.4.1: corrige os botões repetidos (não publicada).
+> **Estado (2026-12-21):** fases 1 a 4 prontas; o teste numa conta nova do Windows foi dispensado pelo usuário (não feito). Fase 5: versão 1.4.0 publicada e PR do AutoEDM mesclado. 1.4.1 publicada: corrige os botões repetidos.
 > Continua o `PLANO_MCP_SEPARADO.md` do repositório AutoEDM, que separou o servidor (fases 1 a 4, concluídas).
 
 ## Objetivo
