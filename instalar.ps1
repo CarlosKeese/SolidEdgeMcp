@@ -30,7 +30,7 @@ $addin = Join-Path $raiz 'addin'
 $exe = Join-Path $bin 'SolidEdgeMcp.exe'
 
 $guid = '{A3D4C7E1-5B28-4F96-8C0D-2E71B9F64A53}'          # McpAddIn.ClassId
-$antigo = '{3B0E5E53-6C0B-4C2B-9D1B-6A7C0E4F2D11}'        # identificador até 2026-12-20
+$antigos = '{3B0E5E53-6C0B-4C2B-9D1B-6A7C0E4F2D11}', '{FB2C6D90-F7F2-4FE6-AF56-5BAA033D8953}'      # usados só em testes
 $progId = 'SolidEdgeMcp.AddIn.McpAddIn'
 $catAddIn = '{26B1D2D1-2B03-11D2-B589-080036E8B802}'      # CATID_SolidEdgeAddIn
 $catEnvs = '{BAD41B8D-18FF-42C9-9611-8A00E6921AE8}'       # todos os ambientes de documento
@@ -40,7 +40,7 @@ $desinst = "${regBase}Software\Microsoft\Windows\CurrentVersion\Uninstall\SolidE
 
 # ---------------------------------------------------------------- funções
 function Remove-AddInKeys {
-  foreach ($id in $guid, $antigo) {
+  foreach ($id in @($guid) + $antigos) {
     $hk.DeleteSubKeyTree("$cls\CLSID\$id", $false)
     # O SE anota o add-in na versão e em cada ambiente.
     $se = $hk.OpenSubKey("${regBase}Software\Siemens\Solid Edge")

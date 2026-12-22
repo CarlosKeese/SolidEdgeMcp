@@ -198,6 +198,7 @@ Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens ne
 
 ## Histórico
 
+- **1.4.1** (21/12/2026) — os botões da guia MCP deixam de aparecer repetidos na guia Suplementos.
 - **1.4.0** (21/12/2026) — guia MCP própria no Solid Edge, dona da trava. **Sem o add-in da guia instalado, a
   escrita passa a ser recusada**; antes bastava `SE_MCP_MODE=write`. Instalador único, com desinstalador.
 - **1.3.1** (20/12/2026) — corrige a descrição do sinal de `offset_mm` no `se_relate`.
