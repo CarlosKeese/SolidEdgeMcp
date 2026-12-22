@@ -16,7 +16,7 @@ Claude Desktop ──stdio/JSON-RPC──► SolidEdgeMcp.exe (x64, STA) ──C
 
 ## Instalação
 
-Ainda não há versão para baixar: gere o ZIP com `tools\empacotar.ps1` (veja "Gerar o pacote").
+Baixe o ZIP da [versão mais recente](https://github.com/CarlosKeese/SolidEdgeMcp/releases/latest).
 
 1. Extraia `SolidEdgeMcp-<versão>.zip` inteiro numa pasta sua.
 2. Feche o Solid Edge e dê dois cliques em `instalar.cmd`. Não precisa de administrador.
@@ -198,7 +198,7 @@ Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens ne
 
 ## Histórico
 
-- **1.4.0** (em desenvolvimento) — guia MCP própria no Solid Edge, dona da trava. **Sem o add-in da guia instalado, a
+- **1.4.0** (21/12/2026) — guia MCP própria no Solid Edge, dona da trava. **Sem o add-in da guia instalado, a
   escrita passa a ser recusada**; antes bastava `SE_MCP_MODE=write`. Instalador único, com desinstalador.
 - **1.3.1** (20/12/2026) — corrige a descrição do sinal de `offset_mm` no `se_relate`.
 - **1.3.0** (20/12/2026) — protocolo 2026-07-28, cancelamento, progresso periódico e leitura do stdin durante uma

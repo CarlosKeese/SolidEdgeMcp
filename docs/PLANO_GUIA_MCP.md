@@ -1,6 +1,6 @@
 # Plano: guia MCP própria no Solid Edge
 
-> **Estado (2026-12-21):** fases 1 a 4 prontas; na 4 falta o teste numa conta nova do Windows. Fase 5 em andamento.
+> **Estado (2026-12-21):** fases 1 a 4 prontas; o teste numa conta nova do Windows foi dispensado pelo usuário (não feito). Fase 5: versão 1.4.0 publicada; falta o PR do AutoEDM.
 > Continua o `PLANO_MCP_SEPARADO.md` do repositório AutoEDM, que separou o servidor (fases 1 a 4, concluídas).
 
 ## Objetivo
