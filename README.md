@@ -190,6 +190,9 @@ liberada: `se_new_block`, `se_save_copy_as`, `se_call`, `se_place_part`, `se_occ
 flush, axial, com offset), `se_relations` e `se_unground`, conferidos pela posição das peças. `ping` em 1 ms com uma
 ferramenta de 23 s rodando, aviso a cada 5 s, cancelamento na fila (nada chegou ao SE) e em andamento (terminou, sem
 resposta). Não testado: montagem com peças giradas e submontagens.
+Em 21/12/2026, com a guia MCP: escrita liberada, somente leitura, desligado e sem guia, em peça. Na 1.4.1, os botões não se
+repetem em Suplementos (peça, montagem, Motion, Studio e Tubing). Não testado: dois Solid Edge abertos ao mesmo tempo e
+instalação numa conta do Windows que nunca teve o projeto.
 
 ## Licença
 
