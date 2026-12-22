@@ -22,7 +22,9 @@ $antes = "$((Get-ItemProperty $real -ErrorAction SilentlyContinue).CodeBase)"
 $proc = $null
 try {
   Write-Host 'Conta sem Claude'
+  $velho = "$rt\Classes\CLSID\{FB2C6D90-F7F2-4FE6-AF56-5BAA033D8953}"; New-Item "$velho\InprocServer32" -Force | Out-Null
   Instalar a
+  Conferir 'tira o registro com identificador antigo' (-not (Test-Path $velho) -and (Test-Path $clsid))
   Conferir 'instala e avisa que falta o Claude' ($rc -eq 0 -and $saida -match 'Não achei o Claude|achei o Claude')
   $exe = "$t\a\Local\SolidEdgeMcp\bin\SolidEdgeMcp.exe"
   $ErrorActionPreference = 'Continue'      # o log do servidor sai no stderr

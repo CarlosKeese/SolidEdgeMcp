@@ -13,8 +13,6 @@ namespace SolidEdgeMcp.AddIn
     [ProgId(ProgramId)]
     public sealed class McpAddIn : SolidEdgeAddIn
     {
-        // Trocado em 2026-12-20 (era 3B0E5E53...) tentando tirar a repetição do grupo em "Suplementos"; não resolveu.
-        // Ver "Defeito visual conhecido" em docs/PLANO_GUIA_MCP.md antes de tentar de novo.
         public const string ClassId = "A3D4C7E1-5B28-4F96-8C0D-2E71B9F64A53";
         public const string ProgramId = "SolidEdgeMcp.AddIn.McpAddIn";
 
@@ -24,8 +22,9 @@ namespace SolidEdgeMcp.AddIn
             SolidEdgeFramework.SeConnectMode ConnectMode, SolidEdgeFramework.AddIn AddInInstance)
         {
             base.OnConnection(application, ConnectMode, AddInInstance);
-            AddInEx.GuiVersion = 3; // incrementar ao mudar Ribbon.xml
-            try { AddInInstance.Description = "MCP: acesso do Claude ao Solid Edge"; } catch { }
+            AddInEx.GuiVersion = 7; // incrementar ao mudar Ribbon.xml
+            // Não definir AddInInstance.Description: com ela o SE 2026 repete os botões em "Suplementos" (medido em 2026-12-21).
+            // O nome no Gerenciador de Suplementos vem do registro (valores 409 e 416 do CLSID).
 
             var me = typeof(McpAddIn).Assembly;
             int pid = Process.GetCurrentProcess().Id;

@@ -1,6 +1,6 @@
 # Plano: guia MCP própria no Solid Edge
 
-> **Estado (2026-12-21):** fases 1 a 4 prontas; o teste numa conta nova do Windows foi dispensado pelo usuário (não feito). Fase 5: versão 1.4.0 publicada; falta o PR do AutoEDM.
+> **Estado (2026-12-21):** fases 1 a 4 prontas; o teste numa conta nova do Windows foi dispensado pelo usuário (não feito). Fase 5: versão 1.4.0 publicada e PR do AutoEDM mesclado. 1.4.1: corrige os botões repetidos (não publicada).
 > Continua o `PLANO_MCP_SEPARADO.md` do repositório AutoEDM, que separou o servidor (fases 1 a 4, concluídas).
 
 ## Objetivo
@@ -193,19 +193,16 @@ escrita nativa. Agora, com a ponte fora do ar, pergunta ao SE (`AddIn.Connect`).
 Em 2026-12-21, pelo conector 1.4.0 instalado no Claude: leitura e escrita em peça (nativa e AutoEDM); em montagem e em
 desenho, uma guia MCP só, as nativas criam e o AutoEDM lê e fecha documento. Falta conferir dois SE abertos.
 
-### Defeito visual conhecido: o grupo MCP repetido em "Suplementos"
+### Resolvido na 1.4.1: o grupo MCP repetido em "Suplementos"
 
-Os cinco botões aparecem na guia MCP e, pequenos, também em "Suplementos" (SE 2026, 226.00.11.04, peça síncrona).
-São os mesmos comandos: a trava não muda. Causa não encontrada. Tentado em 2026-12-20, sem efeito:
+Os cinco botões apareciam na guia MCP e, pequenos, também em "Suplementos" (SE 2026, 226.00.11.04). Causa: a linha
+`AddInInstance.Description = "..."` no `OnConnection`. Sem ela, com o resto igual, fica só a guia MCP. O AutoEDM não a
+define e por isso nunca repetiu. O motivo interno do SE não é conhecido.
 
-- subir `GuiVersion` para 3 (o SE refaz a guia);
-- trocar o GUID do add-in, para o `Cookie` (primeiros 8 dígitos) ficar negativo como o do AutoEDM;
-- com o SE fechado, gravar em `Version 226\DMPart\Toolbars\Toolbar0` o `RibbonTabID` igual ao `Cookie`, como nos
-  grupos do AutoEDM (o SE tinha gravado um número provisório, 400009). Conferido na abertura seguinte.
-
-Visto ao vivo: cada grupo criado pelo add-in MCP com `AddCommandBarButton` abre uma guia nova; o criado pelo AutoEDM
-entra na guia que ele já tem. Por isso a guia MCP fica com um grupo só.
-
+Medido em 2026-12-21 em DMPart, Assembly, Motion, Studio e Tubing por `app.Environments.Item('DMPart').CommandCategories`
+(uma categoria por guia; dá para conferir sem olhar a tela). Tentado sem efeito, com a `Description` definida: `GuiVersion` novo; GUID antes e depois dos outros
+add-ins; `RibbonTabID` igual ao `Cookie`; apagar `DMPart\Toolbars` e `DMPart\AddIns`; outro nome de guia; categoria com
+guia e grupo. `SetAddInInfoEx2` tira a repetição, mas põe os botões só em "Suplementos".
 ## Andamento da fase 4 (2026-12-21)
 
 - `instalar.ps1` (com `instalar.cmd` e `desinstalar.cmd` no ZIP) substitui `install.ps1` e `tools/instalar-addin.ps1`:
