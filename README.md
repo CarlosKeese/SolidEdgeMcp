@@ -68,7 +68,7 @@ powershell -ExecutionPolicy Bypass -File tools\testar-instalador.ps1  # instala 
 | `autoedm_chamar` | executa uma ferramenta do AutoEDM pelo nome | o add-in decide |
 | `se_save_copy_as` | `SaveCopyAs` do doc ativo (não renomeia a peça dentro da montagem como faria o `SaveAs`) | sim |
 
-### Com o add-in [AutoEDM](https://github.com/CarlosKeese/AutoEDM)
+### Com o add-in AutoEDM (em breve)
 
 Com o AutoEDM carregado no Solid Edge, as ferramentas do add-in aparecem na lista com
 `[AutoEDM]` na descrição. A lista vem do add-in que está rodando. Nome repetido ganha o prefixo `autoedm_`
