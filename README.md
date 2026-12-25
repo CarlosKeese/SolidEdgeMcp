@@ -264,8 +264,8 @@ Depois da revisão do código, com a versão nova instalada, no mesmo dia e com 
 - **Troca de documento com a pergunta na tela:** o cartão passou ao outro nome em 1,5 s; "Permitir" logo após a troca não fez nada e perguntou de novo.
 - **Continuar nele:** conversa começada numa peça sem salvar, continuada no arquivo salvo e reaberta em outra janela; a IA lembrou do que foi dito.
 - **Montagem:** duas cópias de uma peça inseridas e encostadas pelo chat, uma confirmação por operação, conferidas pela posição e por `se_relations`; "Usar a seleção" e "Ver a tela".
-- **Desenho:** leitura da folha e uma vista frontal 2:1. A vista saiu certa, mas a IA deu no texto o tamanho da moldura da vista (`DrawingView.Range`) como se fosse o da peça:
-  confira as medidas que ela citar.
+- **Desenho:** leitura da folha e uma vista frontal 2:1. A vista saiu certa, mas a IA deu no texto o tamanho da moldura da vista (`DrawingView.Range`) como se fosse o da peça.
+  A skill embutida passou a avisar disso, sem novo teste com o modelo: confira as medidas que a IA citar.
 - O botão abre a janela no documento certo em montagem e em desenho.
 
 Não testado: liberar a escrita com a pergunta na tela (só nos testes automáticos) e login vencido na janela.
