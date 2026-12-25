@@ -251,7 +251,7 @@ Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens ne
 
 ## Histórico
 
-- **1.5.0** (não publicada) — `se_call` passa a se anunciar como escrita destrutiva (um cliente que aprova leituras sozinho a deixava
+- **1.5.0** (25/12/2026) — `se_call` passa a se anunciar como escrita destrutiva (um cliente que aprova leituras sozinho a deixava
   passar), e as de leitura não escrevem nem com a escrita liberada. Vez entre programas de IA no mesmo Solid Edge. `--se-pid`.
   `se_guia` leva as skills a quem não as carrega. Textos não falam mais só do Claude. Botão **Configurar IA** na guia MCP.
 - **1.4.1** (21/12/2026) — os botões da guia MCP deixam de aparecer repetidos na guia Suplementos.
