@@ -54,8 +54,16 @@ namespace SolidEdgeMcp.AutoEdm
             return s == BridgeState.Write || s == BridgeState.NotLoaded || s == BridgeState.NotInstalled;
         }
 
+        /// <summary>
+        /// Ferramenta em execução que se anuncia como só leitura (readOnlyHint). Um cliente pode aprová-la sem perguntar;
+        /// por isso ela não escreve nem com a escrita liberada. Só a thread das ferramentas mexe aqui.
+        /// </summary>
+        public static string ReadOnlyTool;
+
         public static void Demand(string what)
         {
+            if (ReadOnlyTool != null)
+                throw new SeToolException("RECUSADO: " + what + " pode alterar o documento, e '" + ReadOnlyTool + "' só lê. Se for isso mesmo que o usuário quer, use se_call.");
             var no = Refusal(what);
             if (no != null) throw new SeToolException(no);
         }
@@ -64,7 +72,7 @@ namespace SolidEdgeMcp.AutoEdm
         {
             return Config.AllowWrite ? null
                 : what + " altera documentos e o conector está em SOMENTE-LEITURA. Para liberar, o usuário define "
-                + "SE_MCP_MODE=write na configuração do conector e reinicia o Claude.";
+                + "SE_MCP_MODE=write na configuração do conector e reinicia o programa de IA.";
         }
 
         private static string GuideRefusal(string what, GuideState s, bool writes)

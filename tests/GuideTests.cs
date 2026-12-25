@@ -13,8 +13,8 @@ namespace SolidEdgeMcp.Tests
 {
     internal static class FakeGuide
     {
-        public static void Set(GuideState s) { WriteGate.Guide = () => s; WriteGate.GuideOf = pid => s; }
-        public static void Reset() { WriteGate.Guide = null; WriteGate.GuideOf = GuideClient.Ask; }
+        public static void Set(GuideState s) { WriteGate.Guide = () => s; WriteGate.GuideOf = pid => s; McpServer.SolidEdgePid = () => Process.GetCurrentProcess().Id; }
+        public static void Reset() { WriteGate.Guide = null; WriteGate.GuideOf = GuideClient.Ask; McpServer.SolidEdgePid = McpServer.ConnectedPid; }
     }
 
     /// <summary>A guia MCP: o pipe de verdade (GuideHost do add-in × GuideClient) e cada linha da tabela da trava.</summary>

@@ -15,6 +15,7 @@ namespace SolidEdgeMcp
         public const string ModernVersion = "2026-07-28";
         private const string MetaVersion = "io.modelcontextprotocol/protocolVersion";
         private const string MetaCapabilities = "io.modelcontextprotocol/clientCapabilities";
+        private const string MetaClientInfo = "io.modelcontextprotocol/clientInfo";
         private const string MetaServerInfo = "io.modelcontextprotocol/serverInfo";
         private static readonly string[] LegacyVersions = { "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05" };
         private readonly TextWriter _out;
@@ -51,13 +52,16 @@ namespace SolidEdgeMcp
             return null;
         };
 
-        private static Guide.GuideState AskGuide()
+        /// <summary>PID do Solid Edge em uso; 0 = nenhum. Só na thread das ferramentas (COM).</summary>
+        internal static Func<int> SolidEdgePid = ConnectedPid;
+
+        internal static int ConnectedPid()
         {
-            int pid;
-            try { pid = Com.Se.ProcessId(); }
-            catch (Exception ex) { Log.Warn("guia MCP: " + Com.ComErrors.Describe(ex)); return Guide.GuideState.NoSolidEdge; }
-            return Guide.GuideClient.Ask(pid);
+            try { return Com.Se.ProcessId(); }
+            catch (Exception ex) { Log.Warn("Solid Edge: " + Com.ComErrors.Describe(ex)); return 0; }
         }
+
+        private static Guide.GuideState AskGuide() { return Guide.GuideClient.Ask(SolidEdgePid()); }
 
         /// <summary>Nativas e fixas primeiro, sempre na mesma ordem; depois as do AutoEDM, se a ponte as entregar.</summary>
         private List<object> ListTools()
@@ -90,7 +94,8 @@ namespace SolidEdgeMcp
         ///   - 2026-07-28, sem handshake: cada pedido traz a versão em params._meta;
         ///   - antigas: initialize vale até o fim do processo.
         /// </summary>
-        public Dictionary<string, object> Handle(Dictionary<string, object> msg, Action<string> progress)
+        /// <param name="giveUp">O pedido foi cancelado ou o cliente saiu: para de esperar a vez.</param>
+        public Dictionary<string, object> Handle(Dictionary<string, object> msg, Action<string> progress, Func<bool> giveUp = null)
         {
             object id;
             msg.TryGetValue("id", out id);
@@ -106,8 +111,8 @@ namespace SolidEdgeMcp
             try
             {
                 if (method == "initialize") return Result(id, Initialize(prms));
-                if (v is string) return HandleModern(id, method, prms, meta, (string)v, progress);
-                return HandleLegacy(id, method, prms, progress);
+                if (v is string) return HandleModern(id, method, prms, meta, (string)v, progress, giveUp);
+                return HandleLegacy(id, method, prms, progress, giveUp);
             }
             catch (Exception ex)
             {
@@ -116,7 +121,7 @@ namespace SolidEdgeMcp
             }
         }
 
-        private Dictionary<string, object> HandleLegacy(object id, string method, Dictionary<string, object> prms, Action<string> progress)
+        private Dictionary<string, object> HandleLegacy(object id, string method, Dictionary<string, object> prms, Action<string> progress, Func<bool> giveUp)
         {
             if (!_initialized && method != "ping")
                 return ErrorResponse(id, -32602, "Faltou '_meta." + MetaVersion + "' (revisão " + ModernVersion + ") ou um 'initialize' antes.", AllVersions());
@@ -124,7 +129,7 @@ namespace SolidEdgeMcp
             {
                 case "ping": return Result(id, new Dictionary<string, object>());
                 case "tools/list": return Result(id, new Dictionary<string, object> { { "tools", ListTools() } });
-                case "tools/call": return Result(id, CallTool(prms, progress));
+                case "tools/call": return Result(id, CallTool(prms, progress, giveUp));
                 case "resources/list": return Result(id, new Dictionary<string, object> { { "resources", new List<object>() } });
                 case "prompts/list": return Result(id, new Dictionary<string, object> { { "prompts", new List<object>() } });
                 default: return ErrorResponse(id, -32601, "Método não suportado: " + method);
@@ -132,7 +137,7 @@ namespace SolidEdgeMcp
         }
 
         private Dictionary<string, object> HandleModern(object id, string method, Dictionary<string, object> prms,
-            Dictionary<string, object> meta, string version, Action<string> progress)
+            Dictionary<string, object> meta, string version, Action<string> progress, Func<bool> giveUp)
         {
             if (!AllVersions().Contains(version))
                 return ErrorResponse(id, -32022, "Unsupported protocol version",
@@ -140,6 +145,8 @@ namespace SolidEdgeMcp
             if (Json.Obj(meta, MetaCapabilities) == null)
                 return ErrorResponse(id, -32602, "Faltou '_meta." + MetaCapabilities + "' (objeto; pode ser {}).");
 
+            var client = Json.Obj(meta, MetaClientInfo);
+            if (client != null) SeQueue.Client = SeQueue.CleanName(Json.Str(client, "name"));
             Dictionary<string, object> result;
             switch (method)
             {
@@ -159,7 +166,7 @@ namespace SolidEdgeMcp
                 case "tools/call":
                     var name = Json.Str(prms, "name", "");
                     if (FindTool(name) == null) return ErrorResponse(id, -32602, "Ferramenta desconhecida: '" + name + "'.");
-                    result = CallTool(prms, progress);
+                    result = CallTool(prms, progress, giveUp);
                     break;
                 default:
                     return ErrorResponse(id, -32601, "Método não suportado: '" + method + "'. Este servidor expõe apenas ferramentas.");
@@ -187,7 +194,8 @@ namespace SolidEdgeMcp
             _initialized = true;
             var requested = Json.Str(prms, "protocolVersion");
             var version = LegacyVersions.Contains(requested) ? requested : LegacyVersions[0];
-            Log.Info("initialize: cliente pediu protocolo " + (requested ?? "?") + ", respondendo " + version);
+            SeQueue.Client = SeQueue.CleanName(Json.Str(Json.Obj(prms, "clientInfo"), "name"));
+            Log.Info("initialize: '" + SeQueue.Client + "' pediu protocolo " + (requested ?? "?") + ", respondendo " + version);
             return new Dictionary<string, object>
             {
                 { "protocolVersion", version },
@@ -197,7 +205,7 @@ namespace SolidEdgeMcp
             };
         }
 
-        private Dictionary<string, object> CallTool(Dictionary<string, object> prms, Action<string> progress)
+        private Dictionary<string, object> CallTool(Dictionary<string, object> prms, Action<string> progress, Func<bool> giveUp)
         {
             var name = Json.Str(prms, "name");
             var args = Json.Obj(prms, "arguments") ?? new Dictionary<string, object>();
@@ -209,6 +217,21 @@ namespace SolidEdgeMcp
             if (tool == null)
                 return ToolText("Ferramenta desconhecida: " + name + ". Se ela é do AutoEDM, chame " + AutoEdmTools.ListTool + " para ver o estado da ponte.", true);
 
+            // A vez vem antes da trava: o usuário pode ter clicado na guia enquanto se esperava.
+            SeQueue turn = null;
+            try
+            {
+                int pid = tool.NoQueue ? 0 : (tool.Remote ? _autoEdm.HostPid : 0);
+                if (!tool.NoQueue && pid == 0) pid = SolidEdgePid();
+                if (pid != 0) turn = SeQueue.Enter(pid, name, progress, giveUp);
+                return Execute(tool, name, args, progress);
+            }
+            catch (Com.SeToolException ex) { Log.Warn("<- " + name + " não executada: " + ex.Message); return ToolText(ex.Message, true); }
+            finally { if (turn != null) turn.Dispose(); }
+        }
+
+        private Dictionary<string, object> Execute(ToolDef tool, string name, Dictionary<string, object> args, Action<string> progress)
+        {
             // As do AutoEDM são conferidas em AutoEdmTools.Call, pelo Solid Edge que hospeda a ponte dele.
             if (!tool.Remote && !tool.Ungated)
             {
@@ -219,6 +242,7 @@ namespace SolidEdgeMcp
 
             var sw = System.Diagnostics.Stopwatch.StartNew();
             Log.Info("-> " + name + " " + Json.Serialize(args));
+            WriteGate.ReadOnlyTool = tool.CanWrite ? null : name;
             try
             {
                 var result = tool.ProgressHandler != null ? tool.ProgressHandler(args, progress) : tool.Handler(args);
@@ -240,6 +264,7 @@ namespace SolidEdgeMcp
                 Log.Warn("<- " + name + " ERRO (" + sw.ElapsedMilliseconds + " ms): " + msg);
                 return ToolText("Erro: " + msg, true);
             }
+            finally { WriteGate.ReadOnlyTool = null; }
         }
 
         private static Dictionary<string, object> ToolContent(ToolResult r)
@@ -303,7 +328,13 @@ namespace SolidEdgeMcp
         public bool Remote;
         /// <summary>Nome no add-in, quando difere de Name (nome repetido).</summary>
         public string RealName;
+        /// <summary>Só acrescenta: não apaga nem sobrescreve. Sem isto, a que escreve se anuncia como destrutiva.</summary>
         public bool Additive;
+        /// <summary>Lê ou escreve conforme os argumentos, e pede a trava por dentro. Para o cliente, é ferramenta de escrita.</summary>
+        public bool MayWrite;
+        /// <summary>Não espera a vez no Solid Edge: não o usa, ou só pergunta o estado.</summary>
+        public bool NoQueue;
+        public bool CanWrite { get { return Writes || MayWrite; } }
         public bool Idempotent;
         /// <summary>Alternativa a Handler para quem relata progresso.</summary>
         public Func<Dictionary<string, object>, Action<string>, object> ProgressHandler;
@@ -318,8 +349,8 @@ namespace SolidEdgeMcp
         {
             var hints = new Dictionary<string, object>
             {
-                { "title", Title ?? Name }, { "readOnlyHint", !Writes }, { "openWorldHint", false },
-                { "destructiveHint", Remote && Writes && !Additive }
+                { "title", Title ?? Name }, { "readOnlyHint", !CanWrite }, { "openWorldHint", false },
+                { "destructiveHint", CanWrite && !Additive }
             };
             if (Remote && Writes) hints["idempotentHint"] = Idempotent;
             return new Dictionary<string, object>

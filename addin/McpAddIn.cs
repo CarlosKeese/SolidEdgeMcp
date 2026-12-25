@@ -22,7 +22,7 @@ namespace SolidEdgeMcp.AddIn
             SolidEdgeFramework.SeConnectMode ConnectMode, SolidEdgeFramework.AddIn AddInInstance)
         {
             base.OnConnection(application, ConnectMode, AddInInstance);
-            AddInEx.GuiVersion = 7; // incrementar ao mudar Ribbon.xml
+            AddInEx.GuiVersion = 8; // incrementar ao mudar Ribbon.xml
             // Não definir AddInInstance.Description: com ela o SE 2026 repete os botões em "Suplementos" (medido em 2026-12-21).
             // O nome no Gerenciador de Suplementos vem do registro (valores 409 e 416 do CLSID).
 

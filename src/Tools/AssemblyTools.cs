@@ -47,6 +47,7 @@ namespace SolidEdgeMcp.Tools
             yield return new ToolDef
             {
                 Name = "se_relate",
+                Additive = true,
                 Title = "Criar relação de montagem",
                 Description = "Cria UMA relação entre faces de duas ocorrências e verifica o resultado: kind=contact (encosto, faces opostas), flush (nivelamento, faces no mesmo sentido) ou axial (cilindro com cilindro). Usa NormalsAligned correto (contact=true, flush=false) e pontos SOBRE as faces automaticamente. Informa status da relação, das ocorrências e quanto a ocorrência 1 se moveu — se ela virar ou andar sem querer, a resposta avisa. Pegue as faces com se_occurrence_faces.",
                 Writes = true,
@@ -79,6 +80,7 @@ namespace SolidEdgeMcp.Tools
             yield return new ToolDef
             {
                 Name = "se_place_part",
+                Additive = true,
                 Title = "Inserir peça na montagem",
                 Description = "Insere um arquivo na montagem ativa (Occurrences.AddByFilename), posiciona a origem em mm e, por padrão, REMOVE a fixação automática que o SE cria — para que as relações criadas depois realmente governem a peça.",
                 Writes = true,

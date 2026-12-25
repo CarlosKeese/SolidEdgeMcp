@@ -154,7 +154,7 @@ $asm = [Reflection.AssemblyName]::GetAssemblyName($dll)
 $codeBase = 'file:///' + $dll.Replace('\', '/')
 $k = $hk.CreateSubKey("$cls\CLSID\$guid")
 $k.SetValue('', 'MCP'); $k.SetValue('AutoConnect', 1, 'DWord')
-$k.SetValue('409', 'MCP: Claude access to Solid Edge'); $k.SetValue('416', 'MCP: acesso do Claude ao Solid Edge')
+$k.SetValue('409', 'MCP: AI access to Solid Edge'); $k.SetValue('416', 'MCP: acesso de IA ao Solid Edge')
 foreach ($sub in 'InprocServer32', "InprocServer32\$($asm.Version)") {
   $i = $k.CreateSubKey($sub)
   $i.SetValue('Class', $progId); $i.SetValue('Assembly', $asm.FullName); $i.SetValue('RuntimeVersion', 'v4.0.30319'); $i.SetValue('CodeBase', $codeBase)
@@ -210,4 +210,4 @@ $u.SetValue('UninstallString', "cmd.exe /c powershell.exe -NoProfile -ExecutionP
 
 Write-Host "INSTALADO: SolidEdgeMcp $versao" -ForegroundColor Green
 Write-Host 'Feche o Claude por completo (inclusive perto do relógio) e abra de novo.'
-Write-Host 'A guia MCP aparece no Solid Edge com um documento aberto. Ela começa em somente leitura; para o Claude alterar peças, clique em "Liberar escrita".'
+Write-Host 'A guia MCP aparece no Solid Edge com um documento aberto. Ela começa em somente leitura; para a IA alterar peças, clique em "Liberar escrita".'

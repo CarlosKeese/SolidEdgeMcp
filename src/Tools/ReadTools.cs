@@ -19,9 +19,10 @@ namespace SolidEdgeMcp.Tools
             {
                 Name = "se_status",
                 Title = "Status do Solid Edge",
-                Description = "Conecta ao Solid Edge aberto (ROT) e informa versão, documentos abertos, documento ativo, modo de modelagem (síncrono/ordenado), estado da guia MCP, modo do conector (leitura/escrita) e onde estão log e dump da API. Chame primeiro.",
+                Description = "Conecta ao Solid Edge aberto (ROT) e informa versão, documentos abertos, documento ativo, modo de modelagem (síncrono/ordenado), estado da guia MCP, se outro programa de IA está usando o Solid Edge, modo do conector (leitura/escrita) e onde estão log e dump da API. Chame primeiro.",
                 InputSchema = Schema.Object(),
                 Ungated = true,
+                NoQueue = true,
                 Handler = a => Status()
             };
             yield return new ToolDef
@@ -31,6 +32,7 @@ namespace SolidEdgeMcp.Tools
                 Description = "Descarta a conexão e todos os handles e reconecta ao Solid Edge. Use após RPC_E_DISCONNECTED ou depois de reabrir o SE.",
                 InputSchema = Schema.Object(),
                 Ungated = true,
+                NoQueue = true,
                 Handler = a => { Se.Release(); return Status(); }
             };
             yield return new ToolDef
@@ -89,6 +91,12 @@ namespace SolidEdgeMcp.Tools
                 { "connectorMode", Config.AllowWrite ? "ESCRITA (SE_MCP_MODE=write)" : "somente-leitura" },
                 { "connectorVersion", Program.ServerVersion },
             };
+            var pid = McpServer.SolidEdgePid();
+            r["solidEdgePid"] = pid;
+            var others = SeInstances.Open().Where(p => p.Key != pid).Select(p => (object)("PID " + p.Key + ": " + p.Value)).ToList();
+            if (others.Count > 0) r["outrosSolidEdgeAbertos"] = others; // o usuário pode estar olhando para um deles
+            var holder = SeQueue.Holder(pid);
+            if (holder != null) r["ocupadoPor"] = holder;
             var guide = WriteGate.AskGuide();
             r["guiaMcp"] = GuideClient.Explain(guide);
             // "Desligado" barra também a leitura dos documentos, e a do AutoEDM.

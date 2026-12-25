@@ -52,7 +52,7 @@ namespace SolidEdgeMcp.AddIn
         {
             return MessageBox.Show(
                 "Liberar a ESCRITA para o agente?\n\n"
-                + "O Claude poderá criar e alterar documentos e gravar arquivos, sem perguntar a cada operação. "
+                + "Ele poderá criar e alterar documentos e gravar arquivos, sem perguntar a cada operação. "
                 + "Salve antes o que estiver aberto.\n\n"
                 + "Vale até você clicar em \"Somente leitura\" ou \"Desligar\", ou fechar o Solid Edge.",
                 "MCP", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;

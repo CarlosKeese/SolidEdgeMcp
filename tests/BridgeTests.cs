@@ -130,7 +130,7 @@ namespace SolidEdgeMcp.Tests
             using (var b = new FakeBridge())
             {
                 var t = Tools(Server(b.Name));
-                Assert.Equal(20 + 2 + 4, t.Count);
+                Assert.Equal(21 + 2 + 4, t.Count);
                 Assert.Contains("se_status", t.Keys); Assert.Contains("autoedm_se_status", t.Keys);
                 Assert.Equal(false, Json.Obj(t["se_criar_eletrodos"], "annotations")["readOnlyHint"]);
                 Assert.Equal(false, Json.Obj(t["se_sem_writes"], "annotations")["readOnlyHint"]); // ausente = escreve
@@ -146,7 +146,7 @@ namespace SolidEdgeMcp.Tests
         internal void Sem_ponte_lista_so_nativas_e_fixas(AddInPresence p)
         {
             var s = Server(NoPipe(), p);
-            Assert.Equal(22, Tools(s).Count);
+            Assert.Equal(23, Tools(s).Count);
             var r = Call(s, "autoedm_ferramentas");
             Assert.False(IsError(r)); Assert.Contains("\"disponivel\": false", Text(r));
             Assert.True(IsError(Call(s, "autoedm_chamar", new Dictionary<string, object> { { "ferramenta", "se_captura" } })));
@@ -158,7 +158,7 @@ namespace SolidEdgeMcp.Tests
             using (var b = new FakeBridge { OldAddIn = true })
             {
                 var s = Server(b.Name);
-                Assert.Equal(22, Tools(s).Count);
+                Assert.Equal(23, Tools(s).Count);
                 Assert.Contains("versão", Text(Call(s, "autoedm_ferramentas")));
                 Assert.False(IsError(Call(s, "autoedm_chamar", new Dictionary<string, object> { { "ferramenta", "se_captura" } })));
             }

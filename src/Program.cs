@@ -1,4 +1,4 @@
-// SolidEdgeMcp — servidor MCP (stdio) que conecta o Claude ao Solid Edge em execução.
+// SolidEdgeMcp — servidor MCP (stdio) que liga um agente de IA ao Solid Edge em execução.
 // Regras herdadas da skill solid-edge-com:
 //   * thread STA + OLE message filter (RPC_E_CALL_REJECTED / RETRYLATER)
 //   * conexão pela ROT (instância já aberta), nunca abrir um SE novo sem pedir
@@ -16,7 +16,7 @@ namespace SolidEdgeMcp
     internal static class Program
     {
         public const string ServerName = "solid-edge";
-        public const string ServerVersion = "1.4.1";
+        public const string ServerVersion = "1.5.0";
 
         private static int _msgCount;
 
@@ -29,6 +29,7 @@ namespace SolidEdgeMcp
             Config.Load(args);
             Log.Init();
             Log.Info("=== " + ServerName + " " + ServerVersion + " iniciado | modo=" + (Config.AllowWrite ? "ESCRITA" : "somente-leitura")
+                     + (Config.SePid == 0 ? "" : " | só o Solid Edge PID " + Config.SePid)
                      + " | exe=" + typeof(Program).Assembly.Location
                      + " @ " + SafeStamp(typeof(Program).Assembly.Location)
                      + " | x64=" + Environment.Is64BitProcess
@@ -87,7 +88,7 @@ namespace SolidEdgeMcp
                 for (int i = 0; i < 6; i++)
                 {
                     System.Threading.Thread.Sleep(10000);
-                    if (_msgCount == 0) Log.Warn("Nenhuma mensagem recebida do Claude em " + ((i + 1) * 10) + " s (stdin=" + StdIo.Describe(StdIo.STD_INPUT_HANDLE) + ")");
+                    if (_msgCount == 0) Log.Warn("Nenhuma mensagem recebida do cliente em " + ((i + 1) * 10) + " s (stdin=" + StdIo.Describe(StdIo.STD_INPUT_HANDLE) + ")");
                     else return;
                 }
             }) { IsBackground = true, Name = "watchdog" };
@@ -125,6 +126,8 @@ namespace SolidEdgeMcp
         /// <summary>SE_MCP_MODE=write (ou argumento --write) libera ferramentas que alteram documentos.</summary>
         public static bool AllowWrite;
         public static string DataDir;
+        /// <summary>SE_MCP_SE_PID (ou --se-pid N): atende só este Solid Edge. 0 = o que o Windows entregar.</summary>
+        public static int SePid;
         public static string InteropPath;
         /// <summary>SE_MCP_AUTOEDM_PIPE: outro nome de pipe, para os testes não tocarem na ponte de verdade.</summary>
         public static string AutoEdmPipe;
@@ -136,8 +139,13 @@ namespace SolidEdgeMcp
             AllowWrite = mode.Equals("write", StringComparison.OrdinalIgnoreCase)
                       || mode.Equals("true", StringComparison.OrdinalIgnoreCase)
                       || mode == "1";
-            foreach (var a in args)
-                if (a.Equals("--write", StringComparison.OrdinalIgnoreCase)) AllowWrite = true;
+            var pid = Environment.GetEnvironmentVariable("SE_MCP_SE_PID");
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (args[i].Equals("--write", StringComparison.OrdinalIgnoreCase)) AllowWrite = true;
+                if (args[i].Equals("--se-pid", StringComparison.OrdinalIgnoreCase)) pid = i + 1 < args.Length ? args[i + 1] : "?";
+            }
+            SePid = ParsePid(pid);
 
             AutoEdmPipe = Environment.GetEnvironmentVariable("SE_MCP_AUTOEDM_PIPE");
             DataDir = Environment.GetEnvironmentVariable("SE_MCP_DATA");
@@ -150,6 +158,14 @@ namespace SolidEdgeMcp
             try { Directory.CreateDirectory(DataDir); } catch { }
             InteropPath = Environment.GetEnvironmentVariable("SE_MCP_INTEROP");
             if (InteropPath != null && (InteropPath.Trim().Length == 0 || InteropPath.Contains("${"))) InteropPath = null;
+        }
+
+        /// <summary>Vazio = 0. Ilegível = -1, que nenhum processo tem: melhor recusar do que cair em outro Solid Edge.</summary>
+        internal static int ParsePid(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return 0;
+            int pid;
+            return int.TryParse(text.Trim(), out pid) && pid > 0 ? pid : -1;
         }
     }
 

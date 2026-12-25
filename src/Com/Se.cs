@@ -34,6 +34,13 @@ namespace SolidEdgeMcp.Com
                     Release();
                 }
             }
+            if (Config.SePid != 0)
+            {
+                _app = SeInstances.Find(Config.SePid);
+                if (_app == null) throw new SeToolException(NotReached(Config.SePid, SeInstances.Open()));
+                Log.Info("Conectado ao Solid Edge do PID " + Config.SePid);
+                return _app;
+            }
             try
             {
                 _app = Marshal.GetActiveObject("SolidEdge.Application");
@@ -41,7 +48,7 @@ namespace SolidEdgeMcp.Com
             catch (Exception ex)
             {
                 throw new SeToolException("Não encontrei um Solid Edge aberto (" + ComErrors.Describe(ex) + "). "
-                    + "Abra o Solid Edge e tente de novo. Se ele já está aberto: confira se o SE e o Claude rodam com o MESMO nível de privilégio "
+                    + "Abra o Solid Edge e tente de novo. Se ele já está aberto: confira se o SE e o programa de IA rodam com o MESMO nível de privilégio "
                     + "(um como administrador e outro não = instâncias invisíveis entre si na ROT).");
             }
             Log.Info("Conectado ao Solid Edge " + SafeStr(TryGet(_app, "Version")));
@@ -54,11 +61,27 @@ namespace SolidEdgeMcp.Com
             var app = App();
             if (_pid == 0)
             {
-                uint pid;
-                GetWindowThreadProcessId(new IntPtr(ToInt(Get(app, "hWnd"), 0)), out pid);
-                _pid = (int)pid;
+                _pid = PidOf(app);
             }
             return _pid;
+        }
+
+        public static int PidOf(object app)
+        {
+            uint pid;
+            GetWindowThreadProcessId(new IntPtr(ToInt(Get(app, "hWnd"), 0)), out pid);
+            return (int)pid;
+        }
+
+        /// <summary>O Solid Edge pedido não foi alcançado. Nunca se liga a outro no lugar: seria mexer no modelo errado.</summary>
+        internal static string NotReached(int pid, List<KeyValuePair<int, string>> open)
+        {
+            var others = string.Join("; ", open.ConvertAll(p => "PID " + p.Key + (string.IsNullOrEmpty(p.Value) ? "" : " (" + p.Value + ")")));
+            if (!open.Exists(p => p.Key == pid))
+                return "O Solid Edge pedido (PID " + pid + ") não está mais aberto. " + (others.Length == 0 ? "Nenhum outro está aberto. " : "Abertos agora: " + others + ". ")
+                     + "Não me liguei a outro para não mexer no modelo errado: inicie a conversa de novo a partir do Solid Edge certo.";
+            return "O Solid Edge do PID " + pid + " está aberto, mas não consegui chegar a ele. Abra ou salve nele um documento com nome próprio e tente de novo "
+                 + "(com vários abertos, é pelo documento que se chega a cada um). Confira também se ele e o programa de IA rodam com o mesmo nível de privilégio.";
         }
 
         [DllImport("user32.dll")]
@@ -239,7 +262,7 @@ namespace SolidEdgeMcp.Com
     }
 
     /// <summary>
-    /// Objetos COM devolvidos ao Claude ganham um handle ("h12") para serem usados
+    /// Objetos COM devolvidos ao agente ganham um handle ("h12") para serem usados
     /// em chamadas seguintes. Morrem juntos quando a conexão cai.
     /// </summary>
     internal static class Handles

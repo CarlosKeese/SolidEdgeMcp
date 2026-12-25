@@ -42,6 +42,7 @@ namespace SolidEdgeMcp.AutoEdm
                     + "Use quando uma ferramenta do AutoEDM não aparece na sua lista (o Solid Edge foi aberto depois). Com 'nome', devolve a descrição completa e o schema dela; chame-a com " + CallTool + ".",
                 InputSchema = Schema.Object("nome", Schema.Str("Nome exato de uma ferramenta, para ver descrição e schema"),
                                             "filtro", Schema.Str("Texto a procurar no nome ou na descrição")),
+                NoQueue = true,
                 Handler = List
             };
             yield return new ToolDef
@@ -68,6 +69,9 @@ namespace SolidEdgeMcp.AutoEdm
         }
 
         public IList<ToolDef> Current { get { return _remote; } }
+
+        /// <summary>Solid Edge que hospeda a ponte; 0 = ainda não se sabe.</summary>
+        public int HostPid { get { return _bridge.HostPid; } }
 
         /// <summary>Pergunta o catálogo ao add-in. Ponte fora do ar ou ocupada: fica a última lista, que não deve oscilar.</summary>
         /// <returns>null = catálogo recebido; senão, por que não veio.</returns>
@@ -129,6 +133,7 @@ namespace SolidEdgeMcp.AutoEdm
                     Additive = Json.Bool(s, "additive", false),
                     Idempotent = Json.Bool(s, "idempotent", false),
                     Remote = true,
+                    NoQueue = real == "se_status", // o mod ponte-autoedm pergunta de tempos em tempos e não pode ficar esperando
                     ProgressHandler = (a, progress) => Call(captured, a, progress)
                 });
             }
@@ -157,6 +162,9 @@ namespace SolidEdgeMcp.AutoEdm
                 var r = _bridge.Send(real, Json.Serialize(args ?? new Dictionary<string, object>()), 3000, Timeout.Infinite, progress,
                     pid =>
                     {
+                        if (Config.SePid != 0 && pid != Config.SePid)
+                            return "A ponte do AutoEDM está em outro Solid Edge (PID " + pid + "), e esta conversa é com o do PID " + Config.SePid
+                                 + ". Nada foi executado. As ferramentas nativas continuam funcionando.";
                         var no = WriteGate.RemoteRefusal("a ferramenta '" + real + "' do AutoEDM", writes, pid);
                         // Mesma última linha do se_status do add-in: a barra de status (mod ponte-autoedm) lê só ela.
                         return no != null && real == "se_status" ? no + "\n\n" + OffState : no;

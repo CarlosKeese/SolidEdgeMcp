@@ -7,11 +7,11 @@ INSTALAR OU ATUALIZAR
 4. Feche o Claude por completo, inclusive perto do relógio, e abra de novo.
 5. Abra um documento no Solid Edge: a guia MCP aparece na faixa de opções.
 
-O QUE O CLAUDE PODE FAZER
+O QUE A IA PODE FAZER
 Quem decide é você, na guia MCP. Ela começa em somente leitura.
-- Somente leitura: o Claude lê, mas não altera nada.
-- Liberar escrita: o Claude pode criar e alterar documentos.
-- Desligar: o Claude não lê nem altera.
+- Somente leitura: a IA lê, mas não altera nada.
+- Liberar escrita: a IA pode criar e alterar documentos.
+- Desligar: a IA não lê nem altera.
 
 SE AS FERRAMENTAS NÃO APARECEREM NO CLAUDE
 Arraste o arquivo da pasta claude\ (.mcpb) para Configurações > Extensões e ligue "Permitir alterações".

@@ -9,7 +9,7 @@ Claude Desktop ──stdio/JSON-RPC──► SolidEdgeMcp.exe (x64, STA) ──C
 ```
 
 - C# puro, **.NET Framework 4.8** (já vem no Windows), nenhum pacote NuGet. Compila com o
-  `csc.exe` que vem no Windows (`build.cmd`), sem precisar do Visual Studio.
+  `csc.exe` que vem no Windows (`build.cmd`), sem precisar do Visual Studio. Funciona com qualquer cliente MCP por stdio.
 - Conecta à instância **já aberta** pela Running Object Table. Não abre um SE novo.
 - **Somente-leitura por padrão.** A escrita só funciona depois do botão "Liberar escrita" da guia MCP do Solid Edge
   (e com `SE_MCP_MODE=write`, que o instalador já grava).
@@ -55,7 +55,8 @@ powershell -ExecutionPolicy Bypass -File tools\testar-instalador.ps1  # instala 
 | `se_assembly_occurrences` | componentes com origem (mm) e rotação (°) + quantidade por arquivo (base de BOM do molde) | não |
 | `se_inspect` | o "Spy": membros com assinatura completa (`[out]`, `[in,out]`, `[opt]`) e valores ao vivo | não |
 | `se_get` | avalia um caminho como `doc.Models.Item(1).Body` | não |
-| `se_call` | chama método/propriedade com marshaling correto | só métodos `Get*/Is*/Has*/Convert*/Find*/Item` sem modo escrita |
+| `se_call` | chama método/propriedade com marshaling correto | **pode**: anunciada como escrita destrutiva; sem escrita liberada, só `Get*/Is*/Has*/Convert*/Find*/Item` |
+| `se_guia` | consulta as [skills do Solid Edge](https://github.com/CarlosKeese/solid-edge-skills): receitas, armadilhas e erros, por assunto ou busca | não |
 | `se_api_dump` / `se_api_search` | dump cumulativo dos typelibs (o "SDK offline") e busca por regex nele | não |
 | `se_hole_table` | HOLES.TXT e bancos `.xlsx` de furos, com as strings exatas que a API aceita | não |
 | `se_occurrence_faces` | faces de uma ocorrência com handle, Ø, caixa e **ponto sobre a face já em coordenadas da montagem** (vértice → aresta → parâmetro u,v; `pointFrom` diz qual) | não |
@@ -93,9 +94,21 @@ O AutoEDM obedece à mesma guia. Uma versão antiga dele, que ainda tem botões 
 nas duas. O Solid Edge só
 carrega add-ins com um documento aberto: sem nenhum, a guia não existe e a escrita fica recusada.
 
+Ferramenta que se anuncia como só leitura (`readOnlyHint`) não altera nada nem com a escrita liberada: um caminho com método
+no `se_get` é recusado e tem de ir pelo `se_call`.
+
+### Vários programas de IA e vários Solid Edge
+
+Cada programa de IA abre o próprio servidor. Os servidores (todos da 1.5.0 em diante) se revezam por Solid Edge, uma ferramenta por vez: quem chega depois
+espera até 120 s, com aviso de quem está usando, e então desiste sem executar nada. `se_status`, `se_guia`,
+`autoedm_ferramentas` e `autoedm_se_status` não esperam; o `se_status` traz `ocupadoPor`. A trava é conferida depois da espera.
+
+Com mais de um Solid Edge aberto, `--se-pid N` (ou `SE_MCP_SE_PID`) prende o servidor a um deles. Se ele fechar ou não for
+alcançado, o servidor recusa em vez de usar outro. Sem a opção, vale o que o Windows entregar, e o `se_status` lista os demais.
+
 ### Pedidos em andamento
 
-Uma operação por vez no SE, na ordem de chegada; a lista de ferramentas e o `ping` respondem enquanto isso. Cancelar um
+Dentro de um servidor, uma operação por vez no SE, na ordem de chegada; a lista de ferramentas e o `ping` respondem enquanto isso. Cancelar um
 pedido que está na fila impede que ele chegue ao SE. Se ele já começou, **termina no SE** e só a resposta é descartada.
 Quem pede progresso recebe um aviso a cada 5 s e a cada etapa das ferramentas do AutoEDM.
 
@@ -153,6 +166,7 @@ Fluxo recomendado: `se_place_part` → `se_unground` (deixar só a peça-base fi
 | Variável | Valores | Efeito |
 |---|---|---|
 | `SE_MCP_MODE` | `read` (padrão) / `write` | libera as ferramentas que alteram documentos |
+| `SE_MCP_SE_PID` | PID (ou `--se-pid N`) | atende só aquele Solid Edge |
 | `SE_MCP_INTEROP` | caminho | local do `Interop.SolidEdge.dll` |
 | `SE_MCP_AUTOEDM_PIPE` | nome de pipe | só para teste: outra ponte no lugar da do AutoEDM |
 | `SE_MCP_DATA` | pasta | troca `%LOCALAPPDATA%\SolidEdgeMcp` (logs + dump da API) |
@@ -178,7 +192,8 @@ recomendado:
 1. Descubra a chamada com `se_api_search` + `se_inspect`.
 2. Prove a chamada com `se_call` numa peça descartável (`se_new_block`).
 3. Só então transforme a receita numa ferramenta dedicada, retornando mm e medindo o resultado.
-4. Registre o que aprendeu na skill `solid-edge-com`.
+4. Registre o que aprendeu na skill `solid-edge-com`, no repositório dela, e traga a revisão nova com
+   `tools\atualizar-skills.ps1` (ela vai embutida no exe, para a `se_guia`).
 
 ## Estado da validação
 
@@ -193,6 +208,9 @@ resposta). Não testado: montagem com peças giradas e submontagens.
 Em 21/12/2026, com a guia MCP: escrita liberada, somente leitura, desligado e sem guia, em peça. Na 1.4.1, os botões não se
 repetem em Suplementos (peça, montagem, Motion, Studio e Tubing). Não testado: dois Solid Edge abertos ao mesmo tempo e
 instalação numa conta do Windows que nunca teve o projeto.
+Em 24/12/2026, com a 1.5.0, em peça vazia e só leitura: dois servidores se revezando no mesmo Solid Edge, `ocupadoPor`,
+`--se-pid` certo e errado, recusa de método no `se_get` com a escrita liberada e `se_guia`. Não testado: `--se-pid` com dois Solid Edge
+de fato abertos, dois clientes escrevendo e os textos novos da guia MCP dentro do Solid Edge.
 
 ## Licença
 
@@ -201,6 +219,9 @@ Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens ne
 
 ## Histórico
 
+- **1.5.0** (não publicada) — `se_call` passa a se anunciar como escrita destrutiva (um cliente que aprova leituras sozinho a deixava
+  passar), e as de leitura não escrevem nem com a escrita liberada. Vez entre programas de IA no mesmo Solid Edge. `--se-pid`.
+  `se_guia` leva as skills a quem não as carrega. Textos não falam mais só do Claude.
 - **1.4.1** (21/12/2026) — os botões da guia MCP deixam de aparecer repetidos na guia Suplementos.
 - **1.4.0** (21/12/2026) — guia MCP própria no Solid Edge, dona da trava. **Sem o add-in da guia instalado, a
   escrita passa a ser recusada**; antes bastava `SE_MCP_MODE=write`. Instalador único, com desinstalador.

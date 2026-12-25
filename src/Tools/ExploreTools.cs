@@ -45,9 +45,10 @@ namespace SolidEdgeMcp.Tools
             yield return new ToolDef
             {
                 Name = "se_call",
+                MayWrite = true,
                 Title = "Chamar método/propriedade",
                 Description = "Chama um método (kind=method), lê propriedade indexada (kind=get) ou grava propriedade (kind=put) num objeto. "
-                    + "Em modo somente-leitura só são liberados get e métodos que começam com Get/Is/Has/Convert/Find/Item. "
+                    + "Pode ALTERAR ou APAGAR; para só ler um caminho, prefira se_get. Em modo somente-leitura só são liberados get e métodos que começam com Get/Is/Has/Convert/Find/Item. "
                     + "Argumentos: números, strings, true/false, \"@h5\" (handle), {\"$missing\":true} p/ [opt], {\"$nullDispatch\":true} p/ IDispatch nulo, "
                     + "{\"$array\":\"SolidEdgeGeometry.Face\",\"items\":[\"@h3\"]} p/ SAFEARRAY(IDispatch), {\"$doubleArray\":[...]}, "
                     + "{\"$out\":\"double[]\",\"size\":3} p/ [out]/[in,out] (by-ref, volta em outArgs), {\"$int\":2}/{\"$double\":1} p/ forçar tipo. "

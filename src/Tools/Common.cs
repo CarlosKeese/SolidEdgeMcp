@@ -13,7 +13,8 @@ namespace SolidEdgeMcp.Tools
             return ReadTools.Defs()
                 .Concat(ExploreTools.Defs())
                 .Concat(AssemblyTools.Defs())
-                .Concat(WriteTools.Defs());
+                .Concat(WriteTools.Defs())
+                .Concat(SkillGuide.Defs());
         }
     }
 

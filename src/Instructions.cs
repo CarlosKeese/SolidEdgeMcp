@@ -1,6 +1,6 @@
 namespace SolidEdgeMcp
 {
-    /// <summary>Texto enviado ao Claude no initialize — resumo das regras da skill solid-edge-com.</summary>
+    /// <summary>Texto enviado ao cliente no initialize — resumo das regras da skill solid-edge-com.</summary>
     internal static class Instructions
     {
         public const string Text =
@@ -15,6 +15,8 @@ namespace SolidEdgeMcp
 8. Modo somente-leitura é o padrão; escrita exige SE_MCP_MODE=write e o botão ""Liberar escrita"" da guia MCP do Solid Edge (nenhum agente o aciona; peça ao usuário). Com a guia em ""Desligado"", nem leitura. A guia só existe com um documento aberto. Antes de alterar a peça do usuário, diga o que vai fazer. Experimentos arriscados: em peça nova (se_new_block).
 9. Montagem: insira peças com se_place_part (remove a fixação automática do AddByFilename), pegue faces com se_occurrence_faces e crie relações com se_relate (contact = encosto, flush = nivelamento, axial). Confira sempre com se_relations: 'entre peças fixas' ou 'SOBREDEFINIDA' significam que a relação não está governando a peça.
 10. Após RPC_E_DISCONNECTED os handles morrem: use se_reconnect e navegue de novo por doc.
-11. AutoEDM (add-in de eletrodos, porta-molde, WEDM, malha, desenho): com a ponte ligada, as ferramentas dele aparecem com [AutoEDM] na descrição; prefira-as às nativas no que elas cobrem. Se não aparecem, chame autoedm_ferramentas (diz o estado da ponte e lista) e use autoedm_chamar. Ele nunca troca o ambiente de modelagem sozinho.";
+11. AutoEDM (add-in de eletrodos, porta-molde, WEDM, malha, desenho): com a ponte ligada, as ferramentas dele aparecem com [AutoEDM] na descrição; prefira-as às nativas no que elas cobrem. Se não aparecem, chame autoedm_ferramentas (diz o estado da ponte e lista) e use autoedm_chamar. Ele nunca troca o ambiente de modelagem sozinho.
+12. Sem a skill solid-edge-com carregada, consulte se_guia (receitas medidas, armadilhas e erros COM) antes de montar um se_call ou ao receber um erro.
+13. Escrita liberada: use o campo writeAllowed do se_status. O autoedm_se_status mostra só o modo da ponte. Se se_status traz 'ocupadoPor', outro programa de IA está usando o Solid Edge: cada um espera a sua vez.";
     }
 }
