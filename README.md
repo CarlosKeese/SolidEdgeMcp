@@ -255,12 +255,20 @@ vistas na tela e dois clientes alterando o mesmo documento.
 "Configurar IA", em 25/12/2026: ligar, atualizar e desligar provados com o comando real do Claude Code numa pasta temporária; "Testar" provado
 com o Solid Edge aberto. Codex, Gemini CLI, Antigravity, Cursor e Copilot seguem a documentação de cada um e foram testados **só pelo formato
 do arquivo**: nenhum está instalado aqui. No SE 2026, em peça: o botão aparece com ícone e dica no mesmo grupo, abre a janela à frente, o segundo
-clique a traz de volta, "Testar" responde e cancelar a confirmação não grava nada. Não testado: montagem e desenho.
+clique a traz de volta, "Testar" responde e cancelar a confirmação não grava nada. Em montagem e desenho, o botão aparece; a janela não foi aberta por eles.
 "Conversar", em 25/12/2026, com o Claude Code 2.1.330 e o SE 2026, abrindo a janela direto pelo programa: criar um bloco numa peça nova e conferir as
 medidas, negar outro (nada foi criado), parar com uma operação de 19 s em andamento, retomar depois de o motor cair, ler a tela e a seleção. A janela fecha com o processo
 do Solid Edge (provado com um processo substituto). Com a versão instalada, no mesmo dia, em peça: o botão aparece com ícone e dica no mesmo grupo, abre a janela à frente e o
 segundo clique a traz de volta. Com a guia em somente leitura, a pergunta diz onde liberar, e "Permitir" mesmo assim é recusado pelo servidor, sem criar nada.
-Não testado: liberar a escrita com a pergunta na tela (só nos testes automáticos), login vencido na janela, conversa de um documento salvo reaberta com o modelo real, montagem e desenho.
+Depois da revisão do código, com a versão nova instalada, no mesmo dia e com o modelo real:
+- **Troca de documento com a pergunta na tela:** o cartão passou ao outro nome em 1,5 s; "Permitir" logo após a troca não fez nada e perguntou de novo.
+- **Continuar nele:** conversa começada numa peça sem salvar, continuada no arquivo salvo e reaberta em outra janela; a IA lembrou do que foi dito.
+- **Montagem:** duas cópias de uma peça inseridas e encostadas pelo chat, uma confirmação por operação, conferidas pela posição e por `se_relations`; "Usar a seleção" e "Ver a tela".
+- **Desenho:** leitura da folha e uma vista frontal 2:1. A vista saiu certa, mas a IA deu no texto o tamanho da moldura da vista (`DrawingView.Range`) como se fosse o da peça.
+  A skill embutida passou a avisar disso, sem novo teste com o modelo: confira as medidas que a IA citar.
+- O botão abre a janela no documento certo em montagem e em desenho.
+
+Não testado: liberar a escrita com a pergunta na tela (só nos testes automáticos) e login vencido na janela.
 
 ## Licença
 
@@ -269,7 +277,8 @@ Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens ne
 
 ## Histórico
 
-- **Não publicado** — botão **Conversar** na guia MCP: janela de conversa com confirmação por operação.
+- **1.6.0** (não publicada) — botão **Conversar** na guia MCP: janela de conversa que usa o Claude Code instalado, só com as ferramentas do Solid Edge
+  e com confirmação por operação. Uma conversa por documento salvo.
 - **1.5.0** (25/12/2026) — `se_call` passa a se anunciar como escrita destrutiva (um cliente que aprova leituras sozinho a deixava
   passar), e as de leitura não escrevem nem com a escrita liberada. Vez entre programas de IA no mesmo Solid Edge. `--se-pid`.
   `se_guia` leva as skills a quem não as carrega. Textos não falam mais só do Claude. Botão **Configurar IA** na guia MCP.
