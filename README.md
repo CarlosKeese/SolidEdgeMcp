@@ -265,7 +265,8 @@ Depois da revisão do código, com a versão nova instalada, no mesmo dia e com 
 - **Continuar nele:** conversa começada numa peça sem salvar, continuada no arquivo salvo e reaberta em outra janela; a IA lembrou do que foi dito.
 - **Montagem:** duas cópias de uma peça inseridas e encostadas pelo chat, uma confirmação por operação, conferidas pela posição e por `se_relations`; "Usar a seleção" e "Ver a tela".
 - **Desenho:** leitura da folha e uma vista frontal 2:1. A vista saiu certa, mas a IA deu no texto o tamanho da moldura da vista (`DrawingView.Range`) como se fosse o da peça.
-  A skill embutida passou a avisar disso, sem novo teste com o modelo: confira as medidas que a IA citar.
+  A skill embutida passou a avisar disso. Com a 1.6.0 instalada, o mesmo pedido em dois desenhos novos deu a medida certa (20 × 5 mm) nos dois;
+  a IA ainda errou o formato da folha num e disse ter conferido mais linhas do que leu no outro.
 - O botão abre a janela no documento certo em montagem e em desenho.
 
 Não testado: liberar a escrita com a pergunta na tela (só nos testes automáticos) e login vencido na janela.
@@ -277,7 +278,7 @@ Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens ne
 
 ## Histórico
 
-- **1.6.0** (não publicada) — botão **Conversar** na guia MCP: janela de conversa que usa o Claude Code instalado, só com as ferramentas do Solid Edge
+- **1.6.0** (25/12/2026) — botão **Conversar** na guia MCP: janela de conversa que usa o Claude Code instalado, só com as ferramentas do Solid Edge
   e com confirmação por operação. Uma conversa por documento salvo.
 - **1.5.0** (25/12/2026) — `se_call` passa a se anunciar como escrita destrutiva (um cliente que aprova leituras sozinho a deixava
   passar), e as de leitura não escrevem nem com a escrita liberada. Vez entre programas de IA no mesmo Solid Edge. `--se-pid`.
