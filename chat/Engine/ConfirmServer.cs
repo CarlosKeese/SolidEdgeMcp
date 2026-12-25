@@ -122,6 +122,10 @@ namespace SolidEdgeMcp.Chat.Engine
                 catch (Exception ex) { Log.Warn("chat: pipe de confirmação: " + ex.Message); }
         }
 
-        public void Dispose() => _stop.Cancel();
+        public void Dispose()
+        {
+            // Se uma conexão termina neste instante, o .NET Framework tenta cancelar uma espera já fechada e lança.
+            try { _stop.Cancel(); } catch (AggregateException ex) { Log.Warn("chat: ao fechar o canal: " + ex.InnerException?.Message); }
+        }
     }
 }

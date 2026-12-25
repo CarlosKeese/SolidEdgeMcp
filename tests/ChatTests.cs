@@ -149,6 +149,28 @@ namespace SolidEdgeMcp.Tests
         }
 
         [Fact]
+        public void Fechar_o_canal_nunca_lanca_erro()
+        {
+            var errors = new System.Collections.Concurrent.ConcurrentQueue<Exception>(); int n = 0;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var all = Enumerable.Range(0, 12).Select(k => new Thread(() =>
+            {
+                var rnd = new Random(k);
+                while (clock.ElapsedMilliseconds < 4000)
+                {
+                    var p = new ConfirmPipe(r => Task.FromResult(new ConfirmAnswer(false)));
+                    ConfirmServer.Ask(p.Name, new() { ["tool_name"] = "a" });
+                    Thread.SpinWait(rnd.Next(20000)); // a janela pode fechar em qualquer ponto da volta seguinte
+                    try { p.Dispose(); } // roda ao fechar a janela
+                    catch (Exception ex) { errors.Enqueue(ex); }
+                    Interlocked.Increment(ref n);
+                }
+            })).ToList();
+            all.ForEach(t => t.Start()); all.ForEach(t => t.Join());
+            Assert.True(errors.IsEmpty, errors.Count + " de " + n + ": " + errors.FirstOrDefault());
+        }
+
+        [Fact]
         public async Task Duas_confirmacoes_ao_mesmo_tempo_nao_se_misturam()
         {
             using var p = new ConfirmPipe(async r => { await Task.Delay(r.Tool == "a" ? 150 : 10); return new ConfirmAnswer(false, r.Tool); });
