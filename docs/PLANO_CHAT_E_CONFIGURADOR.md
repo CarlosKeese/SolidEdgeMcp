@@ -1,6 +1,6 @@
 # Plano: configurar qualquer IA e conversar dentro do Solid Edge
 
-> **Estado (2026-12-25):** provas do motor do chat feitas; correções da API (itens 1, 3, 4, 5 e 12) prontas na 1.5.0, instalada, testada no Solid Edge e publicada em 2026-12-25. Botão **Configurar IA** (fase 2) construído e visto na guia do SE 2026. Botão **Conversar** (fase 3) construído e visto na guia do SE 2026, sem publicar. Continua o `PLANO_GUIA_MCP.md`.
+> **Estado (2026-12-25):** provas do motor do chat feitas; correções da API (itens 1, 3, 4, 5 e 12) prontas na 1.5.0, instalada, testada no Solid Edge e publicada em 2026-12-25. Botão **Configurar IA** (fase 2) construído e visto na guia do SE 2026. Botão **Conversar** (fase 3) pronto na 1.6.0, provado em peça, montagem e desenho no SE 2026, sem publicar. Continua o `PLANO_GUIA_MCP.md`.
 > Cada fato abaixo diz de onde veio. O que ninguém mediu ainda está em "Provas antes de construir".
 
 ## Objetivo
@@ -272,7 +272,7 @@ e o login quando `--bare` virar padrão. Dois clientes escrevendo juntos já foi
 | **0** | Provas 1 a 3 (**feita** em 2026-12-24) | Respostas medidas e anotadas aqui |
 | **1** | API: itens 1, 3, 4, 5 e 12 (**feitos** na 1.5.0); faltam o 2 e a skill `solid-edge-mcp` | Testes novos passando; mod e AutoEDM conferidos sem mudança neles |
 | **2** | Botão **Configurar IA** (**construído** e visto no SE; falta testar nos clientes que não estão nesta máquina) | Cada cliente instalado chama `se_status` e lê a skill |
-| **3** | Botão **Conversar** com Claude Code: H1 a H7, S1, S3 e S4 (**construído**; os três critérios provados com o modelo real em 2026-12-25, e o botão visto na guia) | Criar e conferir uma peça pelo chat; negar uma escrita; parar no meio |
+| **3** | Botão **Conversar** com Claude Code: H1 a H7, S1, S3 e S4 (**construído**; os três critérios provados com o modelo real em 2026-12-25, e depois montagem e desenho; falta o login vencido na janela) | Criar e conferir uma peça pelo chat; negar uma escrita; parar no meio |
 | **4** | Itens 6 a 8 e 10: perfis, captura, desfazer, resultado estruturado | Cada um provado no SE |
 | **5** | Motores por chave e local, com S2 | Mesmos testes da fase 3 em cada motor |
 

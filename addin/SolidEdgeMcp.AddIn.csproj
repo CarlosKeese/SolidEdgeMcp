@@ -7,7 +7,7 @@
     <LangVersion>7.3</LangVersion>
     <RootNamespace>SolidEdgeMcp.AddIn</RootNamespace>
     <AssemblyName>SolidEdgeMcp.AddIn</AssemblyName>
-    <Version>1.5.0</Version>
+    <Version>1.6.0</Version>
     <ComVisible>false</ComVisible>
     <!-- Sem .pdb na distribuição: o DLL levaria o caminho desta máquina. -->
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
