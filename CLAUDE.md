@@ -26,6 +26,8 @@ AutoEDM quando a ponte dele está ligada. Uso e ferramentas: `README.md`. Plano 
   pipe (`McpGuide.cs`, no Core dele): mudou `GuideProtocol`, conferir lá. Nada em `AddIn.Object`: outro programa o troca.
 - Mudou `addin\Ribbon.xml`: subir `GuiVersion` em `McpAddIn.cs`. Manter um grupo só (dois viraram duas guias no SE 2026). Não
   definir `AddInInstance.Description`: repete os botões em "Suplementos" (`docs/PLANO_GUIA_MCP.md`).
+- **Instância:** `InstanceRot` (compilado no servidor e no add-in) registra cada Solid Edge na ROT com o PID. Só localiza, não libera nada; o servidor
+  confere o PID da janela do que recebeu.
 - **Ponte:** atende um cliente por vez. Cada pedido abre e fecha a conexão; não guardar conexão aberta.
 - **Vez entre processos:** `SeQueue` (mutex por PID do SE) envolve toda ferramenta; `NoQueue = true` só para a que não usa o SE ou só pergunta estado.
 - **Skills:** `recursos\skills.zip` é gerado por `tools\atualizar-skills.ps1`; correção só no repositório `solid-edge-skills`.

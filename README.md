@@ -105,6 +105,8 @@ espera até 120 s, com aviso de quem está usando, e então desiste sem executar
 
 Com mais de um Solid Edge aberto, `--se-pid N` (ou `SE_MCP_SE_PID`) prende o servidor a um deles. Se ele fechar ou não for
 alcançado, o servidor recusa em vez de usar outro. Sem a opção, vale o que o Windows entregar, e o `se_status` lista os demais.
+Quem leva o servidor a cada um é a guia MCP, que registra no Windows o PID do Solid Edge em que está. Sem a guia, o segundo só é alcançado
+se tiver aberto um documento cujo nome não se repita no primeiro: duas "Peça1" não salvas bastam para a recusa.
 
 ### Pedidos em andamento
 
@@ -209,8 +211,14 @@ Em 21/12/2026, com a guia MCP: escrita liberada, somente leitura, desligado e se
 repetem em Suplementos (peça, montagem, Motion, Studio e Tubing). Não testado: dois Solid Edge abertos ao mesmo tempo e
 instalação numa conta do Windows que nunca teve o projeto.
 Em 24/12/2026, com a 1.5.0, em peça vazia e só leitura: dois servidores se revezando no mesmo Solid Edge, `ocupadoPor`,
-`--se-pid` certo e errado, recusa de método no `se_get` com a escrita liberada e `se_guia`. Não testado: `--se-pid` com dois Solid Edge
-de fato abertos, dois clientes escrevendo e os textos novos da guia MCP dentro do Solid Edge.
+`--se-pid` certo e errado, recusa de método no `se_get` com a escrita liberada e `se_guia`.
+Em 25/12/2026, com a 1.5.0 instalada: a guia MCP carregou sem erro e os testes acima se repetiram. Dois servidores com a escrita liberada
+pediram `se_new_block` ao mesmo tempo: o segundo esperou a vez, e os dois blocos saíram em peças novas com medidas, volume e faces
+certos, sem mudar a peça que já estava aberta. No mesmo dia, com dois Solid Edge abertos e só leitura: `--se-pid` do
+primeiro certo, `outrosSolidEdgeAbertos` certo e **o segundo não alcançado**, porque os dois tinham uma "Peça1"; o servidor recusou, sem
+usar o errado. Corrigido em seguida com o registro do PID pela guia MCP e repetido com uma "Peça1" em cada um: cada servidor chegou ao seu, e
+com um ocupado por 17 s o outro respondeu na hora. Não testado: escrever com dois Solid Edge abertos, as dicas novas dos botões da guia MCP
+vistas na tela e dois clientes alterando o mesmo documento.
 
 ## Licença
 

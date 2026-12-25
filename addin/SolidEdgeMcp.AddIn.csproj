@@ -15,6 +15,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\src\Guide\GuideProtocol.cs" Link="GuideProtocol.cs" />
+    <Compile Include="..\src\Guide\InstanceRot.cs" Link="InstanceRot.cs" />
     <EmbeddedResource Include="Ribbon.xml" />
     <Reference Include="System.Windows.Forms" />
     <!-- A mesma do AutoEDM: roda cada add-in num domínio próprio (medido na fase 1 do plano). -->

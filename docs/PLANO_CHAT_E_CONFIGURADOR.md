@@ -1,6 +1,6 @@
 # Plano: configurar qualquer IA e conversar dentro do Solid Edge
 
-> **Estado (2026-12-24):** provas do motor do chat feitas; correções da API (itens 1, 3, 4, 5 e 12) prontas na 1.5.0, ainda não publicada. Sem botões. Continua o `PLANO_GUIA_MCP.md`.
+> **Estado (2026-12-25):** provas do motor do chat feitas; correções da API (itens 1, 3, 4, 5 e 12) prontas na 1.5.0, instalada e testada no Solid Edge, ainda não publicada. Sem botões. Continua o `PLANO_GUIA_MCP.md`.
 > Cada fato abaixo diz de onde veio. O que ninguém mediu ainda está em "Provas antes de construir".
 
 ## Objetivo
@@ -54,12 +54,26 @@ programa que comanda o CAD.
 |---|---|
 | 1 | `se_call` se anuncia como escrita destrutiva. O mesmo furo existia em `se_get` e `se_inspect`: com a escrita liberada, um método no caminho era executado. Agora toda ferramenta de leitura recusa |
 | 3 | `se_guia`: assunto, seção ou busca, com 29 arquivos das skills embutidos no exe (o ZIP cresce 0,2 MB). Revisão fixada em `recursos\skills.json` |
-| 4 | Vez por PID do Solid Edge, com nome de quem usa, limite de 120 s e trava conferida no fim da espera |
-| 5 | `--se-pid`. O Solid Edge registra no Windows também os documentos não salvos, e por eles se chega a cada instância. **Falta provar com dois abertos** |
+| 4 | Vez por PID do Solid Edge, com nome de quem usa, limite de 120 s e trava conferida no fim da espera. Provado em 2026-12-25 com dois servidores criando um bloco cada ao mesmo tempo |
+| 5 | `--se-pid`. O Solid Edge registra no Windows também os documentos não salvos, e por eles se chega a cada instância. Falhou com dois abertos em 2026-12-25; corrigido e provado no mesmo dia, só leitura, ver abaixo |
 | 12 | Textos do servidor, da guia e do instalador. As frases do mod `ponte-autoedm` têm teste |
 
 Continuam abertos: 2 (extensão oficial de skills), 6 a 11 e a skill `solid-edge-mcp`. Sem ela, a `se_guia` entrega texto escrito para quem
 programa em C#, com uma nota de tradução para as ferramentas.
+
+**Item 5, falha e correção.** Com uma "Peça1" em cada Solid Edge, o registro do Windows (ROT) lista as duas, mas entrega sempre a do
+primeiro; a `Application` também. O segundo fica inalcançável de fora, e o servidor recusa. Nome repetido é o caso comum, porque todo Solid Edge
+novo começa em "Peça1". Pelas janelas do segundo também não se chega: nenhuma expõe um objeto do Solid Edge. Correção (`InstanceRot`): o
+add-in da guia, que roda dentro de cada Solid Edge, registra na ROT a própria `Application` com um nome que leva o PID. Só informa, não
+recebe pedido. O registro é fraco: não segura o Solid Edge aberto e some com o processo. Provado entre processos com um objeto COM qualquer,
+nos testes automáticos e, instalado, com dois Solid Edge, cada um com a sua "Peça1": `--se-pid` certo nos dois, em qualquer ordem, e fila separada.
+
+Vistos no teste de escrita de 2026-12-25, a ajustar:
+
+- **`se_new_block` parece ter falhado quando deu certo:** o log traz `Profile.End(1) = -103 (diagnóstico; 0 = válido)`, e o sólido sai
+  correto. Pela skill, −103 indica linhas do esboço sem relações entre si. Falta explicar isso no texto ou ligar as linhas.
+- **`se_status` não entra na fila, mas demora enquanto o Solid Edge trabalha:** 2,5 s durante a criação de um bloco, contra cerca de 0,1 s
+  com ele livre. O chat não deve ler essa demora como queda da conexão.
 
 ## O que falta na skill
 
@@ -236,8 +250,8 @@ ferramentas: 22 nativas, `Skill` e `Read`. A segunda tabela é com ele aberto, n
 - **`autoedm_se_status` confunde o chat:** ele informou "escrita liberada", que é o modo da ponte, com o nosso servidor em leitura. O
   cabeçalho (H2) e a skill devem usar `writeAllowed` do `se_status`.
 
-**Conclusão: o Claude Code serve como motor do chat.** Ainda não testado: peça com geometria, escrita permitida de ponta a ponta, dois
-clientes escrevendo juntos, e o login quando `--bare` virar padrão.
+**Conclusão: o Claude Code serve como motor do chat.** Ainda não testado pelo chat: peça com geometria, escrita permitida de ponta a ponta,
+e o login quando `--bare` virar padrão. Dois clientes escrevendo juntos já foi provado direto nos servidores, sem o chat.
 
 ## Fases
 
@@ -257,9 +271,38 @@ A fase 2 já entrega valor sozinha, mesmo que o chat demore.
 - **MCP for Unity** (CoplayDev): janela que configura vários clientes, com estado por cliente e "configurar todos". É o modelo do botão 1.
 - **blender-llm:** chat com Ollama no painel lateral do Blender. Executa código gerado, com botão de confirmar; execução automática vem desligada.
 - **BlenderMCP Pro / Ultra** (pagos): chat com vários provedores e chave nas preferências. Vi só os anúncios.
-- **SolidWorks:** há servidores MCP da comunidade, e a Dassault tem os assistentes AURA e LEO. Não encontrei nada equivalente para o Solid Edge.
+- **SolidWorks:** há servidores MCP da comunidade, e a Dassault tem os assistentes AURA e LEO.
 
-O nosso diferencial é a trava na ribbon e a skill medida no CAD real. Vale preservar os dois antes de imitar o chat dos outros.
+### Para o Solid Edge (lidos em 2026-12-25)
+
+**[SolidEdge-MCP](https://github.com/tylerwagler/SolidEdge-MCP)** (tylerwagler; Python, MIT, 0.1.0rc1). Só servidor MCP, sem chat nem botão.
+A página dele no LobeHub está atrasada; vale o repositório.
+
+| | Ele | Nós |
+|---|---|---|
+| Ferramentas | 119, muitas de modelagem direta (chapa, superfície, desenho, montagem) | 23 próprias (com `se_call` para o resto) e as do AutoEDM |
+| Trava de escrita | Só as anotações do MCP; quem decide é o cliente | Botão no Solid Edge, conferido pelo servidor |
+| Vários programas de IA ou vários Solid Edge | Nada na conexão: usa o que o Windows entregar | Fila por Solid Edge e `--se-pid` |
+| Avisos do Solid Edge | Desliga `DisplayAlerts` ao conectar | Não mexe |
+| Conhecimento | 2 guias curtos e 4 prompts | `se_guia` com as skills medidas |
+| Instalação | `git clone` e `uv sync` | ZIP com instalador, ou `.mcpb` |
+
+Ideias a aproveitar: toda criação confere faces **e volume** (o volume pega o que a contagem de faces não pega); ferramentas de desfazer e de imagem da vista
+(itens 7 e 8 daqui); testes que comparam cada nome de membro COM com o dump do typelib; prompts prontos, como revisão da peça. A lista dele do
+que o Solid Edge 2026 recusa ou derruba (`reference/VERIFICATION_STATUS.md`) serve de pista: conferir antes de levar às skills.
+
+**[SphereHarness](https://sphereharness.io/help/solidedge)** (PLM CAD Utilities; pago, 49 EUR por mês para o Solid Edge no preço de lançamento). É o
+concorrente direto da fase 3: guia no Solid Edge, chat, e o usuário escolhe a chave de um provedor, o Ollama ou um agente já instalado (Claude Code,
+Codex, Gemini CLI). Confirma o caminho do plano. Li só as páginas públicas, sem instalar.
+
+Ideias a aproveitar: cartão "permitir uma vez / sempre nesta sessão / recusar", que recusa sozinho em 5 minutos; seletor que prende a conversa a um Solid Edge;
+lista de cada chamada ao CAD com o resultado; Parar também para os subagentes. O canal **Copilot** dele liga o Microsoft Copilot ao PC por um
+servidor na internet. Fica fora daqui: exigiria servidor, contas e dados do modelo passando por terceiros.
+
+Há outros servidores no GitHub, ainda não lidos: `1337332551-dot/solidedge-mcp-server` (C#, permissões em camadas e ensaio sem executar),
+`fusedmfg/solidedge-mcp` (C#, anuncia 206 ferramentas), `Lipian-Labs/solidedge-mcp-rs` e `mihovil87/SolidEdge-MCP-Extended`.
+
+O nosso diferencial é a trava na ribbon, o AutoEDM e a skill medida no CAD real. Vale preservar os três antes de imitar o chat dos outros.
 
 ## Decisões em aberto
 

@@ -4,13 +4,14 @@ using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
+using SolidEdgeMcp.Guide;
 
 namespace SolidEdgeMcp.Com
 {
     /// <summary>
-    /// Acha a Application de UM Solid Edge, pelo PID. GetActiveObject devolve sempre a primeira instância registrada; para
-    /// as outras, o caminho são os documentos: cada um, salvo ou não, está na ROT com o próprio nome e leva à sua
-    /// Application (medido no SE 2026 em 2026-12-24, com uma instância).
+    /// Acha a Application de UM Solid Edge, pelo PID. GetActiveObject devolve sempre a primeira instância registrada; as
+    /// outras se acham pelo registro que a guia MCP faz com o PID (InstanceRot). Sem ela, sobram os documentos: cada um, salvo
+    /// ou não, está na ROT com o próprio nome e leva à sua Application, menos quando o nome se repete em outra instância.
     /// Quem procura nunca se contenta com outra instância: null = não alcançou.
     /// </summary>
     internal static class SeInstances
@@ -19,6 +20,12 @@ namespace SolidEdgeMcp.Com
 
         public static object Find(int pid)
         {
+            try
+            {
+                var app = InstanceRot.Get(pid);
+                if (app != null && Se.PidOf(app) == pid) return app;
+            }
+            catch (Exception ex) { Log.Warn("registro da guia MCP, PID " + pid + ": " + ComErrors.Describe(ex)); }
             foreach (var entry in Running())
             {
                 try
