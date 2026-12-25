@@ -1,4 +1,4 @@
-﻿# Gera Resources\Guia.res (RT_BITMAP 1..5 = imageId do Ribbon.xml) sem rc.exe.
+﻿# Gera Resources\Guia.res (RT_BITMAP 1..6 = imageId do Ribbon.xml) sem rc.exe.
 Add-Type -AssemblyName System.Drawing
 
 $outRes = $args[0]
@@ -51,6 +51,12 @@ function New-IconDib([int]$id) {
             $g.FillRectangle((BrushOf ([System.Drawing.Color]::White)), 7, 10, 2, 3) }
         5 { # Desligar: liga/desliga em vermelho
             Draw-Power $g $red }
+        6 { # Configurar IA: tomada azul com o fio
+            $w = PenOf $blue 2
+            $g.DrawLine($w, 6, 1, 6, 5); $g.DrawLine($w, 10, 1, 10, 5)
+            $g.FillRectangle((BrushOf $blue), 3, 5, 10, 3)
+            $g.FillPie((BrushOf $blue), 3, 3, 10, 9, 0, 180)
+            $g.DrawLine($w, 8, 11, 8, 16) }
     }
     $g.Dispose()
     $ms = New-Object System.IO.MemoryStream
@@ -81,7 +87,7 @@ function Write-ResHeader([UInt32]$dataSize, [UInt16]$typeOrd, [UInt16]$nameOrd, 
 # Cabeçalho nulo obrigatório no início do .res
 Write-ResHeader 0 0 0 0
 
-foreach ($id in 1..5) {
+foreach ($id in 1..6) {
     [byte[]]$dib = New-IconDib $id
     Write-Output ("  id {0}: DIB {1} bytes" -f $id, $dib.Length)
     Write-ResHeader ([UInt32]$dib.Length) 2 ([UInt16]$id) 0x1030  # type 2 = RT_BITMAP

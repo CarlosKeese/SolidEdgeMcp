@@ -19,6 +19,9 @@
       <button id="2" size="large" label="Status" imageId="2" showLabel="true"
               screentip="Mostra o modo atual e a opção de início"
               supertip="Mostra o que o agente pode fazer agora e define em que modo a guia começa quando o Solid Edge abre." />
+      <button id="6" size="large" label="Configurar IA" imageId="6" showLabel="true"
+              screentip="Liga programas de IA ao Solid Edge"
+              supertip="Mostra os programas de IA deste computador (Claude, Codex, Gemini, Copilot e outros) e liga, testa ou desliga cada um. Não muda o modo da guia." />
     </group>
   </tab>
 </ribbon>

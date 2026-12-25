@@ -1,6 +1,6 @@
-# Conector Solid Edge para o Claude (MCP)
+# Conector Solid Edge para o Claude e outras IAs (MCP)
 
-Servidor MCP **local** que liga o Claude ao Solid Edge aberto no seu PC. O Claude passa a
+Servidor MCP **local** que liga o Claude, ou outro programa de IA, ao Solid Edge aberto no seu PC. A IA passa a
 ler peças, montagens, árvore de features e a sua seleção, a explorar a API COM ao vivo e,
 se você liberar, a criar geometria.
 
@@ -34,6 +34,26 @@ Opções, num terminal: `instalar.cmd -Leitura` (o Claude nunca altera, nem com 
 
 Alternativas para a ligação com o Claude, com a guia já instalada: arrastar o `.mcpb` da pasta `claude\` para
 Configurações → Extensões e ligar *Permitir alterações*, ou usar `claude_desktop_config.example.json` como modelo.
+
+### Ligar outras IAs
+
+Com um documento aberto, clique em **Configurar IA** na guia MCP. A janela mostra os programas de IA deste computador e liga, testa ou desliga cada um:
+
+| Programa | Onde grava |
+|---|---|
+| Claude (aplicativo) | `claude_desktop_config.json`; com a extensão "Solid Edge" instalada, nada a fazer |
+| Claude Code | pelo comando `claude mcp` dele |
+| Codex | `~/.codex/config.toml` |
+| Gemini CLI | `~/.gemini/settings.json` |
+| Google Antigravity | `~/.gemini/config/mcp_config.json` |
+| Cursor / Grok Build | `~/.cursor/mcp.json` |
+| GitHub Copilot (VS Code e CLI) | `~/.copilot/mcp-config.json` |
+| Outro (LM Studio etc.) | "Copiar configuração", para colar no programa |
+
+Antes de gravar, a janela mostra o arquivo e o trecho. Só a entrada `solid-edge` muda, e o arquivo anterior fica com o final `.solid-edge.bak`.
+Arquivo com comentário ou erro não é alterado: use "Copiar configuração". A opção **Esta IA só lê** vale mesmo com a escrita liberada na guia.
+As instruções das skills chegam a qualquer uma pela ferramenta `se_guia`. O desinstalador também desfaz essas ligações.
+Sem a guia: `SolidEdgeMcp.exe --configurar`.
 
 ### Gerar o pacote
 
@@ -80,8 +100,8 @@ O Claude Code lista as ferramentas ao conectar e não repete. Se o SE foi aberto
 
 ### A guia MCP e a trava
 
-O add-in de `addin\` cria a guia **MCP** no Solid Edge: Ligar, Somente leitura, Liberar escrita, Desligar e Status
-(onde também se escolhe em que modo ela começa). O servidor pergunta o modo à guia a cada ferramenta:
+O add-in de `addin\` cria a guia **MCP** no Solid Edge: Ligar, Somente leitura, Liberar escrita, Desligar, Status
+(onde também se escolhe em que modo ela começa) e Configurar IA. O servidor pergunta o modo à guia a cada ferramenta:
 
 | Guia MCP | Leitura | Escrita |
 |---|---|---|
@@ -219,6 +239,10 @@ primeiro certo, `outrosSolidEdgeAbertos` certo e **o segundo não alcançado**, 
 usar o errado. Corrigido em seguida com o registro do PID pela guia MCP e repetido com uma "Peça1" em cada um: cada servidor chegou ao seu, e
 com um ocupado por 17 s o outro respondeu na hora. Não testado: escrever com dois Solid Edge abertos, as dicas novas dos botões da guia MCP
 vistas na tela e dois clientes alterando o mesmo documento.
+"Configurar IA", em 25/12/2026: ligar, atualizar e desligar provados com o comando real do Claude Code numa pasta temporária; "Testar" provado
+com o Solid Edge aberto. Codex, Gemini CLI, Antigravity, Cursor e Copilot seguem a documentação de cada um e foram testados **só pelo formato
+do arquivo**: nenhum está instalado aqui. No SE 2026, em peça: o botão aparece com ícone e dica no mesmo grupo, abre a janela à frente, o segundo
+clique a traz de volta, "Testar" responde e cancelar a confirmação não grava nada. Não testado: montagem e desenho.
 
 ## Licença
 
@@ -229,7 +253,7 @@ Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens ne
 
 - **1.5.0** (não publicada) — `se_call` passa a se anunciar como escrita destrutiva (um cliente que aprova leituras sozinho a deixava
   passar), e as de leitura não escrevem nem com a escrita liberada. Vez entre programas de IA no mesmo Solid Edge. `--se-pid`.
-  `se_guia` leva as skills a quem não as carrega. Textos não falam mais só do Claude.
+  `se_guia` leva as skills a quem não as carrega. Textos não falam mais só do Claude. Botão **Configurar IA** na guia MCP.
 - **1.4.1** (21/12/2026) — os botões da guia MCP deixam de aparecer repetidos na guia Suplementos.
 - **1.4.0** (21/12/2026) — guia MCP própria no Solid Edge, dona da trava. **Sem o add-in da guia instalado, a
   escrita passa a ser recusada**; antes bastava `SE_MCP_MODE=write`. Instalador único, com desinstalador.
