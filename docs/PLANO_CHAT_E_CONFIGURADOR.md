@@ -1,6 +1,6 @@
 # Plano: configurar qualquer IA e conversar dentro do Solid Edge
 
-> **Estado (2026-12-25):** provas do motor do chat feitas; correções da API (itens 1, 3, 4, 5 e 12) prontas na 1.5.0, instalada, testada no Solid Edge e publicada em 2026-12-25. Botão **Configurar IA** (fase 2) construído e visto na guia do SE 2026. Botão **Conversar** (fase 3) pronto na 1.6.0, provado em peça, montagem e desenho no SE 2026, sem publicar. Continua o `PLANO_GUIA_MCP.md`.
+> **Estado (2026-12-25):** provas do motor do chat feitas; correções da API (itens 1, 3, 4, 5 e 12) prontas na 1.5.0, instalada, testada no Solid Edge e publicada em 2026-12-25. Botão **Configurar IA** (fase 2) construído e visto na guia do SE 2026. Botão **Conversar** (fase 3) pronto na 1.6.0, provado em peça, montagem e desenho no SE 2026 e publicado em 2026-12-25. Continua o `PLANO_GUIA_MCP.md`.
 > Cada fato abaixo diz de onde veio. O que ninguém mediu ainda está em "Provas antes de construir".
 
 ## Objetivo
