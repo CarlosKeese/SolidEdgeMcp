@@ -32,6 +32,11 @@ try {
   $ErrorActionPreference = 'Stop'
   Conferir 'servidor instalado responde na versão do pacote' ("$r" -match [regex]::Escape(($zip.BaseName -replace '^SolidEdgeMcp-', '')))
   Conferir 'Interop.SolidEdge.dll ao lado do servidor' (Test-Path "$t\a\Local\SolidEdgeMcp\bin\Interop.SolidEdge.dll")
+  $chat = "$t\a\Local\SolidEdgeMcp\bin\SolidEdgeMcp.Chat.exe"
+  $ErrorActionPreference = 'Continue'
+  $r = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | & $chat --confirmar pipe-que-nao-existe 2>$null | Out-String
+  $ErrorActionPreference = 'Stop'
+  Conferir 'chat instalado carrega ao lado do servidor' ("$r" -match '"confirmar"')
   $cb = (Get-ItemProperty "$clsid\InprocServer32").CodeBase
   Conferir 'registro da guia aponta para um DLL que existe' (Test-Path -LiteralPath ($cb -replace '^file:///', ''))
 

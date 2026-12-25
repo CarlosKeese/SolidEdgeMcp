@@ -105,7 +105,7 @@ namespace SolidEdgeMcp.Tests
             SeQueue.Client = SeQueue.CleanName("chat-do-solid-edge");
             var other = new Other(Me);
             Assert.Contains("'chat-do-solid-edge' (se_new_block", SeQueue.Holder(Me));
-            new Timer(x => other.Dispose(), null, 600, Timeout.Infinite);
+            using (new Timer(x => other.Dispose(), null, 600, Timeout.Infinite)) // guardado: solto, o coletor de lixo pode levá-lo antes de disparar
             using (SeQueue.Enter(Me, "se_captura", told.Add, () => false)) { }
             Assert.Contains("esperando a vez: o Solid Edge está com 'chat-do-solid-edge' (se_new_block", told[0]);
             Assert.StartsWith("chegou a vez", told.Last());

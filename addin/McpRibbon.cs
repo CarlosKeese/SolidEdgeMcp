@@ -15,7 +15,7 @@ namespace SolidEdgeMcp.AddIn
     /// </summary>
     public sealed class McpRibbon : Ribbon
     {
-        private const int CmdOn = 1, CmdStatus = 2, CmdWrite = 3, CmdRead = 4, CmdOff = 5, CmdSetup = 6; // ids do Ribbon.xml
+        private const int CmdOn = 1, CmdStatus = 2, CmdWrite = 3, CmdRead = 4, CmdOff = 5, CmdSetup = 6, CmdChat = 7; // ids do Ribbon.xml
         private static readonly List<McpRibbon> All = new List<McpRibbon>(); // uma por ambiente
 
         public McpRibbon()
@@ -29,7 +29,8 @@ namespace SolidEdgeMcp.AddIn
         {
             try
             {
-                if (control.CommandId == CmdSetup) { OpenSetup(); return; }
+                if (control.CommandId == CmdSetup) { Open("SolidEdgeMcp.exe", "--configurar"); return; }
+                if (control.CommandId == CmdChat) { Open("SolidEdgeMcp.Chat.exe", "--se-pid " + Process.GetCurrentProcess().Id); return; }
                 var host = McpAddIn.Host;
                 if (host == null) return;
                 switch (control.CommandId)
@@ -51,13 +52,13 @@ namespace SolidEdgeMcp.AddIn
             }
         }
 
-        /// <summary>A janela é do servidor, em processo à parte: não prende o Solid Edge e não muda o modo da guia.</summary>
-        private static void OpenSetup()
+        /// <summary>As janelas são processos à parte: não prendem o Solid Edge e não mudam o modo da guia.</summary>
+        private static void Open(string program, string args)
         {
-            var exe = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(McpRibbon).Assembly.Location), @"..\bin\SolidEdgeMcp.exe"));
+            var exe = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(McpRibbon).Assembly.Location), @"..\bin", program));
             if (!File.Exists(exe)) throw new FileNotFoundException("não achei " + exe + ". Rode o instalador de novo.");
-            GuideLog.Write("abrindo o configurador");
-            using (Process.Start(new ProcessStartInfo(exe, "--configurar") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(exe) })) { }
+            GuideLog.Write("abrindo " + program + " " + args);
+            using (Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(exe) })) { }
         }
 
         private static bool ConfirmWrite()
