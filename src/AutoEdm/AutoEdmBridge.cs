@@ -68,6 +68,8 @@ namespace SolidEdgeMcp.AutoEdm
         private readonly string _pipeName;
         private readonly Func<AddInPresence> _presence;
         private int _nextId;
+        /// <summary>Solid Edge que hospedava a ponte no último pedido; 0 = ainda não se sabe.</summary>
+        public int HostPid { get; private set; }
 
         public AutoEdmBridge(string pipeName = null, Func<AddInPresence> presence = null)
         {
@@ -91,10 +93,11 @@ namespace SolidEdgeMcp.AutoEdm
                 catch (UnauthorizedAccessException)
                 {
                     throw new BridgeDownException(BridgeState.NoAnswer,
-                        "A ponte do AutoEDM recusou a conexão: o Solid Edge e o Claude estão em níveis de privilégio diferentes (um como administrador).");
+                        "A ponte do AutoEDM recusou a conexão: o Solid Edge e o programa de IA estão em níveis de privilégio diferentes (um como administrador).");
                 }
 
-                var no = admit == null ? null : admit(Guide.GuideClient.OwnerOf(pipe));
+                HostPid = Guide.GuideClient.OwnerOf(pipe);
+                var no = admit == null ? null : admit(HostPid);
                 if (no != null) return new BridgeReply { Ok = false, Text = no };
 
                 try
@@ -195,7 +198,7 @@ namespace SolidEdgeMcp.AutoEdm
                 case BridgeState.Write: return "Ponte do AutoEDM ligada, com a escrita liberada.";
                 case BridgeState.Read: return "Ponte do AutoEDM ligada, em somente-leitura.";
                 case BridgeState.Busy:
-                    return "A ponte do AutoEDM está no ar, mas ocupada com outro cliente (outra sessão do Claude, ou o servidor 'autoedm'). "
+                    return "A ponte do AutoEDM está no ar, mas ocupada com outro cliente (outra sessão de IA, ou o servidor 'autoedm'). "
                          + "Feche a outra sessão ou espere a operação terminar.";
                 case BridgeState.NoAnswer:
                     return "A ponte do AutoEDM está no ar, mas não respondeu a tempo. O Solid Edge deve estar no meio de uma operação ou com uma caixa de diálogo aberta.";

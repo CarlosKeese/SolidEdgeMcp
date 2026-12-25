@@ -11,7 +11,7 @@ namespace SolidEdgeMcp
     /// ordem pela thread STA (Run); o resto responde na hora, mesmo com uma ferramenta rodando no SE.
     ///
     /// Uma operação que já está no SE não tem como ser interrompida. Cancelar faz o que é seguro:
-    ///   - chamada ainda na fila: nunca chega ao SE;
+    ///   - chamada ainda na fila, ou esperando outro cliente (SeQueue): nunca chega ao SE;
     ///   - chamada em andamento: termina no SE, e a resposta não é enviada.
     /// </summary>
     internal sealed class Dispatcher
@@ -81,7 +81,8 @@ namespace SolidEdgeMcp
                     if (Cancelled(job)) { Log.Info(job.Tool + " cancelada na fila: não chegou ao SE"); continue; }
                     Dictionary<string, object> response;
                     using (var ticker = job.ProgressToken == null ? null : new Ticker(this, job))
-                        response = _server.Handle(job.Msg, ticker == null ? null : (Action<string>)ticker.Step);
+                        response = _server.Handle(job.Msg, ticker == null ? null : (Action<string>)ticker.Step,
+                            () => Cancelled(job) || _queue.IsAddingCompleted);
                     if (Cancelled(job)) { Log.Info(job.Tool + " terminou depois do cancelamento: resposta descartada"); continue; }
                     _server.Send(response);
                 }

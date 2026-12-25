@@ -18,6 +18,7 @@ namespace SolidEdgeMcp.Tools
             yield return new ToolDef
             {
                 Name = "se_new_block",
+                Additive = true,
                 Title = "Nova peça: bloco ou cilindro",
                 Description = "Cria uma PEÇA NOVA (não salva) com um bloco retangular centrado na origem ou um cilindro, pela receita validada esboço+extrusão (ProfileSets → Lines2d/Circles2d → End(1) → AddFiniteExtrudedProtrusion com Profile[] tipado). Ideal para blank de postiço/eletrodo ou peça de teste. Mede o corpo no fim.",
                 Writes = true,

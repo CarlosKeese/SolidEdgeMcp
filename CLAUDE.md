@@ -20,10 +20,14 @@ AutoEDM quando a ponte dele está ligada. Uso e ferramentas: `README.md`. Plano 
   a thread que lê o stdin responde o resto na hora (`Dispatcher.Post`).
 - **Trava de escrita:** nativa que altera tem `Writes = true`; caminho ou membro livre passa por `ReadGuard` /
   `WriteGate.Demand`. Quem libera é a guia MCP; estado desconhecido nunca libera.
+  Ferramenta com `readOnlyHint` nunca escreve: a que pode, conforme os argumentos, tem `MayWrite = true`.
   Ferramenta que funciona com a guia desligada tem `Ungated = true` (só `se_status` e `se_reconnect`).
 - **A guia só informa.** O pipe de estado não lê pedido nenhum: só o clique do usuário muda o modo. O AutoEDM lê o mesmo
   pipe (`McpGuide.cs`, no Core dele): mudou `GuideProtocol`, conferir lá. Nada em `AddIn.Object`: outro programa o troca.
 - Mudou `addin\Ribbon.xml`: subir `GuiVersion` em `McpAddIn.cs`. Manter um grupo só (dois viraram duas guias no SE 2026). Não
   definir `AddInInstance.Description`: repete os botões em "Suplementos" (`docs/PLANO_GUIA_MCP.md`).
 - **Ponte:** atende um cliente por vez. Cada pedido abre e fecha a conexão; não guardar conexão aberta.
+- **Vez entre processos:** `SeQueue` (mutex por PID do SE) envolve toda ferramenta; `NoQueue = true` só para a que não usa o SE ou só pergunta estado.
+- **Skills:** `recursos\skills.zip` é gerado por `tools\atualizar-skills.ps1`; correção só no repositório `solid-edge-skills`.
+- O mod `ponte-autoedm` procura frases de `Explain`: o teste `Frases_que_o_mod_procura` as protege.
 - O contrato do pipe é do AutoEDM (`BridgeProtocol.cs`, `BridgeCatalog.cs`). Nenhuma ferramenta dele é compilada aqui.

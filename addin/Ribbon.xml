@@ -5,13 +5,13 @@
   <tab name="MCP">
     <group name="Acesso do agente">
       <button id="1" size="large" label="Ligar" imageId="1" showLabel="true"
-              screentip="Deixa o Claude ler o Solid Edge"
+              screentip="Deixa a IA ler o Solid Edge"
               supertip="Sai de Desligado para Somente leitura. O agente passa a ler o modelo aberto, sem alterar nada." />
       <button id="4" size="large" label="Somente leitura" imageId="4" showLabel="true"
               screentip="Volta a impedir alterações"
               supertip="Revoga a escrita na hora. O agente continua lendo o modelo." />
       <button id="3" size="large" label="Liberar escrita" imageId="3" showLabel="true"
-              screentip="Deixa o Claude alterar os documentos abertos"
+              screentip="Deixa a IA alterar os documentos abertos"
               supertip="Pede confirmação. Vale até voltar para Somente leitura, desligar ou fechar o Solid Edge. Só este botão libera: nenhum agente consegue." />
       <button id="5" size="large" label="Desligar" imageId="5" showLabel="true"
               screentip="Corta o acesso do agente"

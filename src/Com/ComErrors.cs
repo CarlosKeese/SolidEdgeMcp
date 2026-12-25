@@ -24,7 +24,7 @@ namespace SolidEdgeMcp.Com
             { 0x80004005, new[] { "E_FAIL", "Falha genérica do SE. Verifique ModelingMode (síncrono=1/ordenado=2) e se a operação exige edição in-place." } },
             { 0x80070057, new[] { "E_INVALIDARG", "Argumento inválido. Se veio depois de outro Add no mesmo laço, as referências podem ter morrido com a regeneração." } },
             { 0x80004021, new[] { "CO_E_NOT_SUPPORTED", "Método do modo de modelagem errado (ordenado num documento síncrono ou vice-versa)." } },
-            { 0x800401E3, new[] { "MK_E_UNAVAILABLE", "Solid Edge não está aberto (não há instância na Running Object Table). Abra o Solid Edge — e rode-o com o mesmo nível de privilégio do Claude (ambos normais ou ambos como administrador)." } },
+            { 0x800401E3, new[] { "MK_E_UNAVAILABLE", "Solid Edge não está aberto (não há instância na Running Object Table). Abra o Solid Edge — e rode-o com o mesmo nível de privilégio do programa de IA (ambos normais ou ambos como administrador)." } },
             { 0x80040B50, new[] { "SE_ITEM_NOT_FOUND", "Item com esse nome não existe na coleção (ex.: FaceStyles.Item(\"nome\"))." } },
         };
 
@@ -57,7 +57,7 @@ namespace SolidEdgeMcp.Com
         }
     }
 
-    /// <summary>Erro "de usuário", com mensagem já pronta para o Claude.</summary>
+    /// <summary>Erro "de usuário", com mensagem já pronta para o agente.</summary>
     internal sealed class SeToolException : Exception
     {
         public SeToolException(string m) : base(m) { }

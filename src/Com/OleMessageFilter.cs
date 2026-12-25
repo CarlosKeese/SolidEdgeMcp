@@ -7,7 +7,7 @@ namespace SolidEdgeMcp.Com
     /// O Solid Edge é um servidor COM ocupado: sem filtro, chamadas durante recompute/diálogo modal
     /// voltam RPC_E_CALL_REJECTED (0x80010001) ou RPC_E_SERVERCALL_RETRYLATER (0x8001010A).
     /// Este filtro tenta de novo nos DOIS casos, com teto de tempo para um diálogo modal esquecido
-    /// no SE não travar o Claude para sempre.
+    /// no SE não travar o cliente para sempre.
     /// </summary>
     internal sealed class OleMessageFilter : IOleMessageFilter
     {
