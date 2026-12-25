@@ -1,6 +1,6 @@
 # Plano: configurar qualquer IA e conversar dentro do Solid Edge
 
-> **Estado (2026-12-25):** provas do motor do chat feitas; correções da API (itens 1, 3, 4, 5 e 12) prontas na 1.5.0, instalada e testada no Solid Edge, ainda não publicada. Sem botões. Continua o `PLANO_GUIA_MCP.md`.
+> **Estado (2026-12-25):** provas do motor do chat feitas; correções da API (itens 1, 3, 4, 5 e 12) prontas na 1.5.0, instalada e testada no Solid Edge, ainda não publicada. Botão **Configurar IA** (fase 2) construído e visto na guia do SE 2026. Sem chat. Continua o `PLANO_GUIA_MCP.md`.
 > Cada fato abaixo diz de onde veio. O que ninguém mediu ainda está em "Provas antes de construir".
 
 ## Objetivo
@@ -93,11 +93,12 @@ A família toda tem cerca de 3,3 MB em 81 arquivos, dentro do limite da extensã
 |---|---|---|
 | Claude Desktop | extensão `.mcpb` ou `claude_desktop_config.json` (o instalador já faz) | `.skill` enviado pelo usuário; o app não tem suporte confirmado a skill por MCP |
 | Claude Code | `claude mcp add` | plugins de `solid-edge-skills` (`claude plugin install`) ou pelo próprio servidor |
-| Codex | `~/.codex/config.toml`, `[mcp_servers.*]` | `~/.agents/skills` |
+| Codex | `$CODEX_HOME` ou `~/.codex`, `config.toml`, `[mcp_servers.*]`; subir os limites: 30 s para iniciar, 600 s por ferramenta (padrão 10 e 60) | `~/.agents/skills` |
 | Gemini CLI | `~/.gemini/settings.json`, `mcpServers` | `~/.agents/skills` |
-| Cursor | `~/.cursor/mcp.json`, `mcpServers` | `~/.agents/skills` |
-| VS Code | `code --add-mcp` | pasta do agente em uso (`~/.copilot/skills` ou `~/.agents/skills`) |
-| LM Studio | `mcp.json`, `mcpServers` (caminho no Windows a confirmar) | ferramenta `se_guia` |
+| Google Antigravity | `~/.gemini/config/mcp_config.json`, `mcpServers`, `timeoutSeconds` 600 (padrão 180) | ferramenta `se_guia` |
+| Cursor / Grok Build | `~/.cursor/mcp.json`, `mcpServers`, com `"type": "stdio"` | `~/.agents/skills` |
+| GitHub Copilot (VS Code e CLI) | `$COPILOT_HOME` ou `~/.copilot`, `mcp-config.json`, `mcpServers`, com `type` e `tools`; o `mcp.json` do VS Code é legado | pasta do agente em uso (`~/.copilot/skills` ou `~/.agents/skills`) |
+| LM Studio | `mcp.json`, `mcpServers`; caminho não documentado, só "Copiar configuração" | ferramenta `se_guia` |
 | Outro | botão "Copiar configuração" | ferramenta `se_guia` |
 
 Uma pasta só, `~/.agents/skills`, atende Codex, Gemini CLI e Cursor, segundo a documentação de cada um.
@@ -110,6 +111,13 @@ Uma pasta só, `~/.agents/skills`, atende Codex, Gemini CLI e Cursor, segundo a 
 - **C6.** O nome registrado é sempre `solid-edge`. O mod depende dele.
 - **C7.** O modo gravado é `write`, como no instalador, porque quem libera é a guia. Opção "esta IA só lê".
 - **C8.** O instalador passa a usar o mesmo código, para não haver duas lógicas de configuração.
+
+**Feito em 2026-12-25** (`src\Setup`): C1 a C7, menos o estado "skill desatualizada". Formatos conferidos na documentação de cada programa ou no código do Codex.
+Decisões: a janela fica no próprio `SolidEdgeMcp.exe`, em processo à parte, para uma falha não derrubar o Solid Edge; a cópia se chama
+`.solid-edge.bak`, para não apagar um `.bak` do usuário; o desinstalador chama `--desligar-ias`.
+
+**Ficou de fora:** C8 (o instalador ainda tem a lógica dele para o Claude) e instalar skill em `~/.agents/skills`: a skill `solid-edge-mcp` ainda não
+existe, e a `se_guia` já entrega o conteúdo. O critério da fase, cada cliente chamar `se_status`, só dá para cumprir com o cliente instalado.
 
 ## Requisitos: Conversar
 
@@ -259,7 +267,7 @@ e o login quando `--bare` virar padrão. Dois clientes escrevendo juntos já foi
 |---|---|---|
 | **0** | Provas 1 a 3 (**feita** em 2026-12-24) | Respostas medidas e anotadas aqui |
 | **1** | API: itens 1, 3, 4, 5 e 12 (**feitos** na 1.5.0); faltam o 2 e a skill `solid-edge-mcp` | Testes novos passando; mod e AutoEDM conferidos sem mudança neles |
-| **2** | Botão **Configurar IA** (Claude Desktop, Claude Code, Codex, Gemini CLI, Cursor, VS Code) | Cada cliente instalado chama `se_status` e lê a skill |
+| **2** | Botão **Configurar IA** (**construído** e visto no SE; falta testar nos clientes que não estão nesta máquina) | Cada cliente instalado chama `se_status` e lê a skill |
 | **3** | Botão **Conversar** com Claude Code: H1 a H7, S1, S3 e S4 | Criar e conferir uma peça pelo chat; negar uma escrita; parar no meio |
 | **4** | Itens 6 a 8 e 10: perfis, captura, desfazer, resultado estruturado | Cada um provado no SE |
 | **5** | Motores por chave e local, com S2 | Mesmos testes da fase 3 em cada motor |
@@ -318,5 +326,5 @@ O nosso diferencial é a trava na ribbon, o AutoEDM e a skill medida no CAD real
 - Claude Code: [Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance), [uso por programa](https://code.claude.com/docs/en/headless), [opções da CLI](https://code.claude.com/docs/en/cli-reference), [MCP e skills](https://code.claude.com/docs/en/mcp)
 - MCP: [extensão de skills](https://modelcontextprotocol.io/extensions/skills/overview), [suporte por cliente](https://modelcontextprotocol.io/extensions/client-matrix) (a tabela ainda não marca o Claude Code; a documentação dele diz que aceita desde a 2.1.331)
 - Pastas de skill: [Codex](https://learn.chatgpt.com/docs/build-skills), [Gemini CLI](https://geminicli.com/docs/cli/skills/), [Cursor](https://cursor.com/docs/context/skills), [VS Code](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference)
-- Configuração: [VS Code](https://code.visualstudio.com/docs/agents/reference/mcp-configuration), [LM Studio](https://lmstudio.ai/docs/app/mcp), [MCP for Unity](https://coplaydev.github.io/unity-mcp/guides/client-configurators). Os caminhos do Codex, Gemini CLI e Cursor para MCP vêm de fontes de terceiros: confirmar na fase 2
+- Configuração: [VS Code](https://code.visualstudio.com/docs/agents/reference/mcp-configuration), [LM Studio](https://lmstudio.ai/docs/app/mcp), [MCP for Unity](https://coplaydev.github.io/unity-mcp/guides/client-configurators).
 - Similares: [blender-llm](https://github.com/anders94/blender-llm), [BlenderMCP Pro](https://blenderartists.org/t/released-blendermcp-pro-ai-scene-control-built-into-the-n-panel-claude-cursor-windsurf/1646573), [SolidWorks AI](https://www.solidworks.com/product/solidworks-design/ai-overview)

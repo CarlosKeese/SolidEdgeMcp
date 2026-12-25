@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
 using SolidEdgeCommunity.AddIn;
 using SolidEdgeMcp.Guide;
@@ -13,7 +15,7 @@ namespace SolidEdgeMcp.AddIn
     /// </summary>
     public sealed class McpRibbon : Ribbon
     {
-        private const int CmdOn = 1, CmdStatus = 2, CmdWrite = 3, CmdRead = 4, CmdOff = 5; // ids do Ribbon.xml
+        private const int CmdOn = 1, CmdStatus = 2, CmdWrite = 3, CmdRead = 4, CmdOff = 5, CmdSetup = 6; // ids do Ribbon.xml
         private static readonly List<McpRibbon> All = new List<McpRibbon>(); // uma por ambiente
 
         public McpRibbon()
@@ -27,6 +29,7 @@ namespace SolidEdgeMcp.AddIn
         {
             try
             {
+                if (control.CommandId == CmdSetup) { OpenSetup(); return; }
                 var host = McpAddIn.Host;
                 if (host == null) return;
                 switch (control.CommandId)
@@ -46,6 +49,15 @@ namespace SolidEdgeMcp.AddIn
                 GuideLog.Write("comando " + control.CommandId + ": " + ex);
                 MessageBox.Show("O comando falhou: " + ex.Message, "MCP", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
+        }
+
+        /// <summary>A janela é do servidor, em processo à parte: não prende o Solid Edge e não muda o modo da guia.</summary>
+        private static void OpenSetup()
+        {
+            var exe = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(McpRibbon).Assembly.Location), @"..\bin\SolidEdgeMcp.exe"));
+            if (!File.Exists(exe)) throw new FileNotFoundException("não achei " + exe + ". Rode o instalador de novo.");
+            GuideLog.Write("abrindo o configurador");
+            using (Process.Start(new ProcessStartInfo(exe, "--configurar") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(exe) })) { }
         }
 
         private static bool ConfirmWrite()

@@ -45,7 +45,11 @@ try {
   Conferir 'preserva o outro servidor, acentos e listas' ($j.mcpServers.outro.command -eq 'C:\José\ação.exe' -and $j.mcpServers.outro.args -is [array] -and $j.preferences.lista -is [array])
   Instalar b -Leitura; Instalar b; $j = Ler $cfg
   Conferir 'atualizar mantém a escolha de somente leitura' ($j.mcpServers.'solid-edge'.env.SE_MCP_MODE -eq 'read')
+  $exeB = ("$t\b\Local\SolidEdgeMcp\bin\SolidEdgeMcp.exe") -replace '\\', '\\'
+  Gravar "$t\b\Perfil\.cursor\mcp.json" "{`"mcpServers`":{`"outro`":{},`"solid-edge`":{`"command`":`"$exeB`"}}}"
+  Gravar "$t\b\Perfil\.gemini\settings.json" '{"mcpServers":{"solid-edge":{"command":"D:\\copia\\SolidEdgeMcp.exe"}}}'
   Instalar b -Remover; $j = Ler $cfg
+  Conferir 'remover desliga as outras IAs que usavam este programa, e só elas' ([IO.File]::ReadAllText("$t\b\Perfil\.cursor\mcp.json") -eq '{"mcpServers":{"outro":{}}}' -and (Ler "$t\b\Perfil\.gemini\settings.json").mcpServers.'solid-edge')
   Conferir 'remover tira só a nossa entrada' ($rc -eq 0 -and -not $j.mcpServers.PSObject.Properties['solid-edge'] -and $j.mcpServers.outro)
   Conferir 'remover apaga programa e registro' (-not (Test-Path "$t\b\Local\SolidEdgeMcp\bin") -and -not (Test-Path "$t\b\Local\SolidEdgeMcp\addin") -and -not (Test-Path $clsid) -and -not (Test-Path "$rt\Microsoft\Windows\CurrentVersion\Uninstall\SolidEdgeMcp"))
 

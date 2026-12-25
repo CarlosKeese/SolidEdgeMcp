@@ -121,6 +121,12 @@ if ($Remover) {
       else { Write-Host 'Remova também do Claude Code: claude mcp remove solid-edge --scope user' }
     }
   }
+  if (Test-Path $exe) {      # o que o botão "Configurar IA" ligou; a entrada vazia faz um servidor antigo, sem esta opção, sair sozinho
+    $ErrorActionPreference = 'Continue'
+    $ondeIas = @('--desligar-ias'); if ($Pasta) { $ondeIas += (Join-Path $Pasta 'Perfil') }
+    $null | & $exe $ondeIas 2>$null | Write-Host
+    $ErrorActionPreference = 'Stop'
+  }
   foreach ($p in $addin, $bin) { if (Test-Path $p) { Remove-Item $p -Recurse -Force -ErrorAction SilentlyContinue } }
   Remove-Item (Join-Path $raiz 'instalar.ps1') -Force -ErrorAction SilentlyContinue
   if (Test-Path $bin) { Write-Host "O servidor ainda está em uso. Feche o Claude e apague a pasta $bin" }

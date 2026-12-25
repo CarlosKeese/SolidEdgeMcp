@@ -28,6 +28,8 @@ namespace SolidEdgeMcp
 
             Config.Load(args);
             Log.Init();
+            if (args.Length > 0 && args[0] == Setup.SetupMain.WindowArg) return Setup.SetupMain.Window();
+            if (args.Length > 0 && args[0] == Setup.SetupMain.RemoveArg) return Setup.SetupMain.RemoveAll(args.Length > 1 ? args[1] : null);
             Log.Info("=== " + ServerName + " " + ServerVersion + " iniciado | modo=" + (Config.AllowWrite ? "ESCRITA" : "somente-leitura")
                      + (Config.SePid == 0 ? "" : " | só o Solid Edge PID " + Config.SePid)
                      + " | exe=" + typeof(Program).Assembly.Location

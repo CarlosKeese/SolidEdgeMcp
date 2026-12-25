@@ -17,7 +17,7 @@ namespace SolidEdgeMcp.Tests
     public class SharedUseTests : IDisposable
     {
         private static readonly int Me = Process.GetCurrentProcess().Id;
-        private readonly StringWriter _out = new StringWriter();
+        private readonly LockedWriter _out = new LockedWriter();
         private readonly TimeSpan _wait = SeQueue.MaxWait;
 
         public SharedUseTests() { Config.AllowWrite = true; FakeGuide.Set(GuideState.Write); }
@@ -353,5 +353,14 @@ namespace SolidEdgeMcp.Tests
             var j = (Dictionary<string, object>)Json.Parse(File.ReadAllText(Path.Combine(dir.FullName, "recursos", "skills.json")));
             Assert.Contains(Json.Str(j, "commit").Substring(0, 7), G.Source);
         }
+    }
+
+    /// <summary>O servidor escreve numa thread e o teste lê em outra; o StringBuilder do StringWriter não aguenta isso.</summary>
+    internal sealed class LockedWriter : StringWriter
+    {
+        public override void Write(char value) { lock (this) base.Write(value); }
+        public override void Write(string value) { lock (this) base.Write(value); }
+        public override void Write(char[] buffer, int index, int count) { lock (this) base.Write(buffer, index, count); }
+        public override string ToString() { lock (this) return base.ToString(); }
     }
 }

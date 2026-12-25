@@ -30,6 +30,8 @@ AutoEDM quando a ponte dele está ligada. Uso e ferramentas: `README.md`. Plano 
   confere o PID da janela do que recebeu.
 - **Ponte:** atende um cliente por vez. Cada pedido abre e fecha a conexão; não guardar conexão aberta.
 - **Vez entre processos:** `SeQueue` (mutex por PID do SE) envolve toda ferramenta; `NoQueue = true` só para a que não usa o SE ou só pergunta estado.
+- **Configurar IA** (`src\Setup`): janela do próprio exe (`--configurar`), em processo à parte; só o clique do usuário a abre e nenhuma ferramenta chega nela.
+  Muda só a entrada `solid-edge` e recusa o arquivo que não entende. O `~/.claude.json` só se altera pelo comando `claude mcp`. Teste nunca usa arquivo real.
 - **Skills:** `recursos\skills.zip` é gerado por `tools\atualizar-skills.ps1`; correção só no repositório `solid-edge-skills`.
 - O mod `ponte-autoedm` procura frases de `Explain`: o teste `Frases_que_o_mod_procura` as protege.
 - O contrato do pipe é do AutoEDM (`BridgeProtocol.cs`, `BridgeCatalog.cs`). Nenhuma ferramenta dele é compilada aqui.
