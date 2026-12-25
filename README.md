@@ -65,7 +65,7 @@ ela não vê a senha nem guarda credencial. Sem o Claude Code, ela explica o que
   conversa" não existe para o que pode apagar qualquer coisa, como `se_call`. Nenhum botão da janela libera a escrita: quem libera é a guia.
 - **Parar** interrompe a resposta. O que já começou no Solid Edge vai até o fim, e a janela avisa enquanto isso.
 - "Usar a seleção" e "Ver a tela" (esta com a ponte do AutoEDM ligada) dizem à IA para onde olhar.
-- Uma conversa por documento salvo, em `%LOCALAPPDATA%\SolidEdgeMcp\chat`. O histórico que a IA lembra fica com o Claude Code, em `~/.claude/projects`.
+- Uma conversa por documento salvo, em `%LOCALAPPDATA%\SolidEdgeMcp\chat`. A que começou antes de salvar passa para o documento em "Continuar nele". O histórico que a IA lembra fica com o Claude Code, em `~/.claude/projects`.
 - O que a IA lê (geometria, nomes, imagens da tela) vai para a Anthropic. A janela diz isso antes da primeira conversa.
 
 ### Gerar o pacote

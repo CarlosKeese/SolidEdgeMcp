@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Management;
 using System.Text;
 using System.Threading.Tasks;
 using SolidEdgeMcp.Setup;
@@ -31,6 +33,15 @@ namespace SolidEdgeMcp.Chat.Engine
 
         public event Action<ChatEvent> Event = delegate { };
         public bool Running => _p is { } p && !p.HasExited;
+
+        /// <summary>O claude pode ser o da extensão do VS Code, que o terminal não conhece pelo nome.</summary>
+        public string LoginCommand => LoginFor(claude, Environment.GetEnvironmentVariable("PATH") ?? "");
+        internal static string LoginFor(string claude, string path)
+        {
+            var dir = Path.GetDirectoryName(claude) ?? "";
+            var known = path.Split(';').Any(d => string.Equals(d.Trim().Trim('"').TrimEnd('\\'), dir, StringComparison.OrdinalIgnoreCase));
+            return (known ? "claude" : "& \"" + claude + "\"") + " auth login";
+        }
 
         public void Start(string? resume)
         {
@@ -100,11 +111,27 @@ namespace SolidEdgeMcp.Chat.Engine
             lock (_write) { p.StandardInput.BaseStream.Write(b, 0, b.Length); p.StandardInput.BaseStream.Flush(); }
         }
 
+        /// <summary>
+        /// O claude.cmd do npm roda dentro de um cmd.exe, e encerrar só o cmd deixaria o Claude vivo. Só os filhos diretos: o servidor
+        /// MCP, neto, termina sozinho o que começou no Solid Edge.
+        /// </summary>
+        private void KillBehindCmd(int cmd)
+        {
+            if (!claude.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase)) return;
+            using var found = new ManagementObjectSearcher("SELECT ProcessId, Name FROM Win32_Process WHERE ParentProcessId = " + cmd);
+            foreach (var child in found.Get().Cast<ManagementObject>().Where(c => !"conhost.exe".Equals(c["Name"] as string, StringComparison.OrdinalIgnoreCase)))
+                try { using var c = Process.GetProcessById(Convert.ToInt32(child["ProcessId"])); c.Kill(); } catch (ArgumentException) { } // já saiu
+        }
+
         /// <summary>O servidor MCP é filho do motor e sai quando a entrada dele fecha.</summary>
         public void Dispose()
         {
             var p = _p; _p = null;
-            if (p != null) try { if (!p.HasExited) p.Kill(); } catch (Exception ex) { Log.Warn("chat: ao encerrar o motor: " + ex.Message); }
+            if (p != null)
+            {
+                try { if (!p.HasExited) { KillBehindCmd(p.Id); p.Kill(); } } catch (Exception ex) { Log.Warn("chat: ao encerrar o motor: " + ex.Message); }
+                try { p.StandardInput.Close(); } catch { } // já fechada pelo outro lado
+            }
             foreach (var f in new[] { _config, _prompt }) try { if (f != null) File.Delete(f); } catch { }
         }
     }

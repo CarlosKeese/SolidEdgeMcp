@@ -19,6 +19,7 @@
     <ProjectReference Include="..\SolidEdgeMcp.csproj" />
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.Web" />
+    <Reference Include="System.Management" />
     <InternalsVisibleTo Include="SolidEdgeMcp.Tests" />
   </ItemGroup>
 </Project>

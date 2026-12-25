@@ -33,11 +33,12 @@ A IA só recebe as ferramentas do Solid Edge: não abre terminal, não mexe em a
         private IChatEngine? _engine;
         private AiItem? _writing;
         private ActiveDocument? _active;
-        private string? _session, _resuming, _lastPrompt, _title;
+        private string? _session, _resuming, _lastPrompt, _title, _askTitle;
         private string _document = "", _input = "", _status = "", _ai = "Claude Code", _usage = "";
         private GuideState _guide = GuideState.NotLoaded;
-        private bool _busy, _stopping, _privacy, _useSelection, _seeScreen, _watchQueue, _ticking, _topmost = true, _disposed;
-        private DateTime _stopAsked, _docAsked;
+        private bool _busy, _stopping, _privacy, _useSelection, _seeScreen, _watchQueue, _ticking, _topmost = true, _disposed, _checking, _checkAgain, _checkFailed;
+        private DateTime _stopAsked, _docAsked, _checkedAt;
+        private int _turn;
 
         public ChatViewModel(ISolidEdge se, ConversationStore store, Func<IChatEngine?> newEngine, Action<Action> post)
         {
@@ -47,6 +48,7 @@ A IA só recebe as ferramentas do Solid Edge: não abre terminal, não mexe em a
             Stop = new Command(DoStop, () => Busy && !_stopping);
             NewConversation = new Command(() => { Open(ConversationDocument, null, []); }, () => !Busy && Items.Count > 0);
             GoToDocument = new Command(() => OpenActive(), () => !Busy && OtherDocument);
+            KeepConversation = new Command(() => { ConversationDocument = Key(_active!); _store.Save(ConversationDocument, _session, Items); }, () => !Busy && CanKeep);
             AcceptPrivacy = new Command(() => { _store.PrivacyAccepted = true; ShowPrivacy = false; });
         }
 
@@ -55,6 +57,7 @@ A IA só recebe as ferramentas do Solid Edge: não abre terminal, não mexe em a
         public Command Stop { get; }
         public Command NewConversation { get; }
         public Command GoToDocument { get; }
+        public Command KeepConversation { get; }
         public Command AcceptPrivacy { get; }
 
         public string Input { get => _input; set => Set(ref _input, value); }
@@ -70,10 +73,12 @@ A IA só recebe as ferramentas do Solid Edge: não abre terminal, não mexe em a
         public string Usage { get => _usage; private set => Set(ref _usage, value); }
         public bool CanSend => !Busy && !ShowPrivacy && Input.Trim().Length > 0;
 
-        public string ActiveName => _active?.Name is { Length: > 0 } n ? n : "nenhum documento aberto";
+        public string ActiveName => _active?.Name is { Length: > 0 } n ? ChatItem.Visible(n) : "nenhum documento aberto";
         /// <summary>Caminho, ou nome quando nunca foi salvo, do documento desta conversa.</summary>
-        public string ConversationDocument { get => _document; private set { if (Set(ref _document, value)) Raise(nameof(OtherDocument)); } }
+        public string ConversationDocument { get => _document; private set { if (Set(ref _document, value)) Raise(nameof(OtherDocument), nameof(CanKeep)); } }
         public bool OtherDocument => _active != null && Items.Count > 0 && !string.Equals(Key(_active), ConversationDocument, StringComparison.OrdinalIgnoreCase);
+        /// <summary>A conversa começou antes de o documento ser salvo, e o ativo ainda não tem a sua: pode ser o mesmo. Só o usuário sabe.</summary>
+        public bool CanKeep => OtherDocument && !ConversationStore.Persistent(ConversationDocument) && ConversationStore.Persistent(_active!.Path) && !_store.Has(_active.Path);
 
         public GuideState Guide
         {
@@ -111,7 +116,7 @@ A IA só recebe as ferramentas do Solid Edge: não abre terminal, não mexe em a
 
         private void Deliver(string prompt)
         {
-            Busy = true; _stopping = false; _writing = null; _lastPrompt = prompt; Status = "pensando…";
+            _turn++; Busy = true; _stopping = false; _writing = null; _lastPrompt = prompt; Status = "pensando…";
             try
             {
                 if (_engine is not { Running: true })
@@ -157,25 +162,29 @@ A IA só recebe as ferramentas do Solid Edge: não abre terminal, não mexe em a
                     Usage = string.Join(" · ", new[] { (u.FiveHours, "5 h"), (u.SevenDays, "7 dias") }.Where(x => x.Item1 != null).Select(x => Math.Round(x.Item1!.Value * 100) + "% em " + x.Item2));
                     break;
                 case TurnEnded t:
-                    if (t.LoginNeeded)
+                    if (_resuming != null && !_stopping && StreamJson.IsGone(t.Error)) StartOver();
+                    else if (t.LoginNeeded)
                     {
+                        var login = _engine?.LoginCommand;
                         DropEngine();
-                        EndTurn("O login do Claude Code neste computador venceu. Abra um terminal, rode \"claude auth login\", entre com a sua conta e mande a mensagem de novo. Esta janela não vê a sua senha.");
+                        EndTurn("O login do Claude Code neste computador venceu. Abra o PowerShell, rode o comando abaixo, entre com a sua conta e mande a mensagem de novo. Esta janela não vê a sua senha.\n" + login);
                     }
                     else EndTurn(t.IsError && !_stopping ? "O Claude Code não terminou a resposta: " + (t.Error.Length > 0 ? t.Error : "sem detalhe.") : null);
                     break;
                 case EngineExited x:
-                    var lost = _resuming != null && !_stopping;
+                    if (_resuming != null && !_stopping && StreamJson.IsGone(x.Error)) { StartOver(); break; }
                     DropEngine();
-                    if (lost && _lastPrompt != null)
-                    {
-                        _session = null; Log.Warn("chat: não retomou a conversa: " + x.Error);
-                        Items.Add(new NoticeItem("Não consegui retomar a conversa anterior. A IA recomeça sem lembrar do que está acima."));
-                        Deliver(_lastPrompt);
-                    }
-                    else if (Busy) EndTurn(_stopping ? null : "O Claude Code fechou no meio da resposta. " + x.Error);
+                    if (Busy) EndTurn(_stopping ? null : "O Claude Code fechou no meio da resposta. " + x.Error);
                     break;
             }
+        }
+
+        /// <summary>O Claude Code não tem mais a conversa: a mesma mensagem vai para uma nova.</summary>
+        private void StartOver()
+        {
+            DropEngine(); _session = null; Log.Warn("chat: a conversa a retomar não existe mais");
+            Items.Add(new NoticeItem("Não consegui retomar a conversa anterior. A IA recomeça sem lembrar do que está acima."));
+            Deliver(_lastPrompt!);
         }
 
         private AiItem Writing()
@@ -194,7 +203,7 @@ A IA só recebe as ferramentas do Solid Edge: não abre terminal, não mexe em a
             if (_stopping) { Items.Add(new NoticeItem("Você parou a resposta.")); _watchQueue = true; }
             if (notice != null) Items.Add(new NoticeItem(notice));
             Status = ""; Busy = _stopping = false; _title = null; // a IA pode ter trocado o documento: ler de novo
-            Raise(nameof(OtherDocument));
+            Raise(nameof(OtherDocument), nameof(CanKeep));
             _store.Save(ConversationDocument, _session, Items);
             if (_watchQueue) Tick(); // sem esperar os dois segundos: o usuário acabou de clicar em Parar
         }
@@ -213,7 +222,7 @@ A IA só recebe as ferramentas do Solid Edge: não abre terminal, não mexe em a
             DropEngine(); _policy.Forget();
             _session = session; _writing = null; Items.Clear();
             foreach (var i in items) Items.Add(i);
-            ConversationDocument = document; Raise(nameof(OtherDocument));
+            ConversationDocument = document; Raise(nameof(OtherDocument), nameof(CanKeep));
         }
 
         private void OpenActive()
@@ -240,27 +249,56 @@ A IA só recebe as ferramentas do Solid Edge: não abre terminal, não mexe em a
 
         private async Task<ConfirmAnswer> Decide(ConfirmRequest r)
         {
+            var turn = _turn;
+            bool Over() => _disposed || !Busy || _stopping || turn != _turn; // parou, ou já é outra resposta
+            var stopped = new ConfirmAnswer(false, "O usuário parou a conversa.");
             var what = await _policy.Decide(r.Tool);
-            if (_disposed || !Busy || _stopping) return new ConfirmAnswer(false, "O usuário parou a conversa.");
+            if (Over()) return stopped;
             if (what == Decision.Allow) return new ConfirmAnswer(true);
             if (what == Decision.Deny) return new ConfirmAnswer(false, "Só as ferramentas do Solid Edge podem ser usadas aqui.");
             var item = Find(r.ToolUseId);
             if (item == null) Items.Add(item = new ToolItem(r.ToolUseId, r.Tool, TitleOf(r.Tool), ""));
-            item.Document = ActiveName; item.Warning = WriteWarning();
-            Status = "esperando a sua confirmação";
-            var answer = item.Ask(r.Tool, TitleOf(r.Tool), Json.Serialize(r.Input, true), _policy.CanRemember(r.Tool), () => _policy.Remember(r.Tool));
-            _ = Refresh(item);
-            var a = await answer;
-            if (Busy && !_stopping) Status = a.Allow ? "usando o Solid Edge…" : "pensando…";
-            return a;
+            while (true)
+            {
+                item.Warning = WriteWarning(); item.Seen = null; _askTitle = null;
+                Status = "esperando a sua confirmação";
+                var answer = item.Ask(r.Tool, TitleOf(r.Tool), Json.Serialize(r.Input, true), _policy.CanRemember(r.Tool), () => _policy.Remember(r.Tool));
+                _ = CheckDocument(false);
+                var a = await answer;
+                if (Over()) return a.Allow ? stopped : a;
+                Status = a.Allow ? "usando o Solid Edge…" : "pensando…";
+                if (!a.Allow || item.Seen is not { } seen) return a;
+                // O usuário pode ter trocado de documento logo antes do clique: vale o que ele viu no cartão.
+                var now = await _se.Document();
+                if (Over()) return stopped;
+                if (now == null || string.Equals(Key(now), Key(seen), StringComparison.OrdinalIgnoreCase)) return a;
+                Items.Add(new NoticeItem("O documento ativo mudou antes da sua resposta, e nada foi feito. Confira o nome no pedido e responda de novo."));
+            }
         }
 
-        /// <summary>O documento e a guia podem ter mudado desde a última leitura; a pergunta já está na tela e se corrige.</summary>
-        private async Task Refresh(ToolItem item)
+        private List<ToolItem> Asking() => Items.OfType<ToolItem>().Where(t => t.Asking).ToList();
+
+        /// <summary>Põe nas perguntas da tela o documento que está ativo agora: é nele que a operação cairia.</summary>
+        /// <param name="changed">O que está no cartão já não vale: some até a leitura voltar.</param>
+        private async Task CheckDocument(bool changed)
         {
-            var d = await _se.Document();
-            if (d == null) return;
-            SetActive(d); item.Document = ActiveName;
+            if (_checking) { _checkAgain = true; return; }
+            _checking = true;
+            try
+            {
+                do
+                {
+                    _checkAgain = false;
+                    foreach (var t in Asking().Where(t => changed || t.Seen == null)) { t.Seen = null; t.Document = "conferindo…"; }
+                    var d = await _se.Document();
+                    if (_disposed) return;
+                    _checkFailed = d == null; _checkedAt = DateTime.UtcNow;
+                    if (d != null) SetActive(d);
+                    foreach (var t in Asking()) { t.Seen = d; t.Document = d == null ? "não deu para conferir agora" : ActiveName; }
+                } while (_checkAgain);
+            }
+            catch (Exception ex) { Log.Warn("chat: documento: " + ex.Message); }
+            finally { _checking = false; }
         }
 
         // ---------------------------------------------------------------- estado do Solid Edge
@@ -274,6 +312,7 @@ A IA só recebe as ferramentas do Solid Edge: não abre terminal, não mexe em a
             {
                 var (guide, title, holder) = await Task.Run(() => (_se.Guide(), _se.WindowTitle(), _watchQueue ? _se.Holder() : null));
                 Guide = guide;
+                if (Asking().Count > 0 && (title != _askTitle || (_checkFailed && DateTime.UtcNow - _checkedAt > TimeSpan.FromSeconds(10)))) { var changed = _askTitle != null; _askTitle = title; _ = CheckDocument(changed); }
                 if (_watchQueue)
                 {
                     if (!Busy) Status = holder == null ? "" : "O Solid Edge ainda está terminando: " + holder;
@@ -292,7 +331,7 @@ A IA só recebe as ferramentas do Solid Edge: não abre terminal, não mexe em a
             finally { _ticking = false; }
         }
 
-        private void SetActive(ActiveDocument? d) { if (_active == d) return; _active = d; Raise(nameof(ActiveName), nameof(OtherDocument)); }
+        private void SetActive(ActiveDocument? d) { if (_active == d) return; _active = d; Raise(nameof(ActiveName), nameof(OtherDocument), nameof(CanKeep)); }
 
         public void Dispose()
         {

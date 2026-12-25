@@ -23,7 +23,9 @@ namespace SolidEdgeMcp.Chat.SolidEdge
         }
 
         /// <summary>Documento nunca salvo não tem caminho: "Peça1" de hoje não é a de amanhã.</summary>
-        private static bool Persistent(string document) { try { return Path.IsPathRooted(document); } catch (ArgumentException) { return false; } }
+        public static bool Persistent(string document) { try { return Path.IsPathRooted(document); } catch (ArgumentException) { return false; } }
+
+        public bool Has(string document) => Persistent(document) && File.Exists(FileOf(document));
 
         public Saved Load(string document)
         {

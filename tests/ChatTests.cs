@@ -29,6 +29,7 @@ namespace SolidEdgeMcp.Tests
         {
             public event Action<ChatEvent> Event = delegate { };
             public bool Running { get; set; }
+            public string LoginCommand => "claude auth login";
             public string? Resumed; public List<string> Sent = []; public int Stops; public bool Disposed;
             public void Start(string? resume) { Resumed = resume; Running = true; }
             public void Send(string text) => Sent.Add(text);
@@ -40,6 +41,7 @@ namespace SolidEdgeMcp.Tests
         private sealed class FakeSe : ISolidEdge
         {
             public GuideState State = GuideState.Write; public string? Busy; public string Title = "A"; public ActiveDocument? Doc = new("suporte.par", @"C:\pecas\suporte.par");
+            public Task? Slow;
             public Dictionary<string, ToolInfo> List = new()
             {
                 ["se_status"] = new("se_status", "Status", true, false), ["se_new_block"] = new("se_new_block", "Novo bloco", false, false), ["se_call"] = new("se_call", "Chamar", false, true)
@@ -48,7 +50,7 @@ namespace SolidEdgeMcp.Tests
             public string? Holder() => Busy;
             public string WindowTitle() => Title;
             public Task<ActiveDocument?> Document() => Task.FromResult(Doc);
-            public Task<IReadOnlyDictionary<string, ToolInfo>> Tools() => Task.FromResult<IReadOnlyDictionary<string, ToolInfo>>(List);
+            public async Task<IReadOnlyDictionary<string, ToolInfo>> Tools() { if (Slow != null) await Slow; return List; }
             public void Dispose() { }
         }
 
@@ -103,6 +105,7 @@ namespace SolidEdgeMcp.Tests
             Assert.Equal(0.04, u.FiveHours!.Value, 3);
             Assert.Empty(StreamJson.Parse("isto não é json"));
             Assert.Empty(StreamJson.Parse("{\"type\":\"novidade\"}"));
+            Assert.Empty(StreamJson.Parse("{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":\"n/a\"}}}}")); // formato novo não para a leitura
         }
 
         [Fact]
@@ -246,6 +249,44 @@ namespace SolidEdgeMcp.Tests
         });
 
         [Fact]
+        public Task O_cartao_acompanha_a_troca_de_documento() => OnUi(async () =>
+        {
+            var vm = New(); Say(vm, "x"); var a = vm.Confirm(Ask(Block)); Assert.Equal("suporte.par", Card(vm).Document);
+            _se.Doc = new("base\u202E.par", @"C:\pecas\base.par"); _se.Title = "B";
+            await Tick(vm, () => Card(vm).Document.StartsWith("base")); Assert.Equal(-1, Card(vm).Document.IndexOf('\u202E'));
+            _se.Doc = null; _se.Title = "C"; await Tick(vm, () => Card(vm).Document.Contains("não deu"));
+            Card(vm).Deny.Execute(null); Assert.False((await a).Allow);
+        });
+
+        [Fact]
+        public Task Trocar_de_documento_logo_antes_de_permitir_pergunta_de_novo() => OnUi(async () =>
+        {
+            var vm = New(); Say(vm, "x"); var a = vm.Confirm(Ask(Block));
+            _se.Doc = new("base.par", @"C:\pecas\base.par"); // a janela ainda não percebeu
+            Card(vm).Allow.Execute(null);
+            for (int i = 0; i < 100 && !Card(vm).Asking; i++) await Task.Delay(10);
+            Assert.False(a.IsCompleted); Assert.Equal("base.par", Card(vm).Document); Assert.Contains(vm.Items.OfType<NoticeItem>(), n => n.Text.Contains("mudou"));
+            Card(vm).Allow.Execute(null); Assert.True((await a).Allow);
+        });
+
+        [Fact]
+        public Task Pedido_da_resposta_parada_nao_aparece_na_seguinte() => OnUi(async () =>
+        {
+            var vm = New(); Say(vm, "x"); var gate = new TaskCompletionSource<bool>(); _se.Slow = gate.Task;
+            var a = vm.Confirm(Ask("mcp__solid-edge__nova"));
+            vm.Stop.Execute(null); _engines[0].Say(new TurnEnded(true, "", false)); Say(vm, "y"); Assert.True(vm.Busy);
+            gate.SetResult(true); Assert.False((await a).Allow); Assert.Empty(vm.Items.OfType<ToolItem>());
+        });
+
+        [Fact]
+        public void Caracteres_invisiveis_aparecem_como_codigo()
+        {
+            foreach (var c in new[] { "\u061C", "\u00AD", "\u2028", "\u202E", "\u200B", "\u3164", "\u0007", "\U000E0041" })
+                Assert.Matches(@"^a(\\u[0-9A-F]{4})+b$", ChatItem.Visible("a" + c + "b"));
+            Assert.Equal("ação — 50 °\r\n\tx", ChatItem.Visible("ação — 50 °\r\n\tx"));
+        }
+
+        [Fact]
         public Task Com_a_guia_em_leitura_a_pergunta_explica_onde_clicar_e_se_corrige_quando_libera() => OnUi(async () =>
         {
             _se.State = GuideState.Read; var vm = New();
@@ -307,6 +348,43 @@ namespace SolidEdgeMcp.Tests
             _engines[2].Say(new EngineExited("de novo")); Assert.Equal(3, _engines.Count); Assert.False(vm.Busy);
         }
 
+        [Fact]
+        public void Conversa_inexistente_vem_como_erro_da_resposta_e_nao_mostra_o_texto_do_motor()
+        {
+            var vm = New(); Say(vm, "x"); _engines[0].Say(new Ready("s", "m", true), new EngineExited(""));
+            Say(vm, "y"); _engines[1].Say(StreamJson.Parse("{\"type\":\"result\",\"subtype\":\"error_during_execution\",\"is_error\":true,\"errors\":[\"No conversation found with session ID: s\"]}").Single());
+            Assert.True(_engines[1].Disposed); Assert.Equal("y", _engines[2].Sent.Single()); Assert.Null(_engines[2].Resumed);
+            Assert.DoesNotContain(vm.Items.OfType<NoticeItem>(), n => n.Text.Contains("No conversation"));
+        }
+
+        [Fact]
+        public void Outra_falha_ao_retomar_nao_apaga_a_memoria_da_conversa()
+        {
+            var vm = New(); Say(vm, "x"); _engines[0].Say(new Ready("s", "m", true), new EngineExited(""));
+            Say(vm, "y"); _engines[1].Say(new EngineExited("Error: Invalid MCP configuration"));
+            Assert.Equal(2, _engines.Count); Assert.False(vm.Busy); Assert.Contains("Invalid MCP", vm.Items.OfType<NoticeItem>().Last().Text);
+            Say(vm, "z"); Assert.Equal("s", _engines[2].Resumed);
+        }
+
+        [Fact]
+        public void O_comando_de_login_serve_para_quem_so_tem_o_claude_da_extensao()
+        {
+            Assert.Equal("claude auth login", ClaudeEngine.LoginFor(@"C:\bin\claude.exe", @"C:\x;C:\BIN\"));
+            Assert.Equal(@"& ""C:\ext de\claude.exe"" auth login", ClaudeEngine.LoginFor(@"C:\ext de\claude.exe", @"C:\x;C:\bin"));
+        }
+
+        [Fact]
+        public async Task Encerrar_o_motor_encerra_tambem_o_que_roda_dentro_do_cmd()
+        {
+            Directory.CreateDirectory(_dir); var cmd = Path.Combine(_dir, "claude.cmd"); var mark = Path.Combine(_dir, "pid.txt");
+            File.WriteAllText(cmd, "@echo off\r\npowershell -NoProfile -Command \"$PID | Set-Content '" + mark + "'; Start-Sleep 60\"\r\n");
+            using var e = new ClaudeEngine(cmd, 1, "p", _dir); e.Start(null);
+            for (int i = 0; i < 300 && !(File.Exists(mark) && new FileInfo(mark).Length > 0); i++) await Task.Delay(50);
+            await Task.Delay(100); using var inner = System.Diagnostics.Process.GetProcessById(int.Parse(File.ReadAllText(mark).Trim()));
+            e.Dispose();
+            Assert.True(inner.WaitForExit(5000));
+        }
+
         // ------------------------------------------------------------ histórico por documento
 
         [Fact]
@@ -326,6 +404,22 @@ namespace SolidEdgeMcp.Tests
             Assert.Equal(new[] { "UserItem", "ToolItem", "AiItem" }, again.Items.Select(i => i.GetType().Name));
             Assert.Equal(ToolState.Done, Card(again).State); Assert.Equal("ok", Card(again).Output);
             Say(again, "continua"); Assert.Equal("s1", _engines.Last().Resumed);
+        });
+
+        [Fact]
+        public Task Conversa_comecada_antes_de_salvar_pode_continuar_no_documento_salvo() => OnUi(async () =>
+        {
+            _se.Doc = new("Peça1", ""); var vm = New(); await Tick(vm, () => vm.ActiveName == "Peça1");
+            Say(vm, "crie"); _engines[0].Say(new Ready("s1", "m", true), new TurnEnded(false, "", false)); Assert.False(vm.CanKeep);
+            _se.Doc = new("novo.par", @"C:\pecas\novo.par"); _se.Title = "B"; await Tick(vm, () => vm.CanKeep);
+            vm.KeepConversation.Execute(null); Assert.False(vm.OtherDocument); vm.Dispose();
+            var again = New(); await Tick(again, () => again.Items.Count > 0);
+            Say(again, "segue"); Assert.Equal("s1", _engines.Last().Resumed);
+            _engines.Last().Say(new TurnEnded(false, "", false));
+
+            _se.Doc = new("Peça2", ""); _se.Title = "C"; var other = New(); await Tick(other, () => other.ActiveName == "Peça2"); Say(other, "x"); _engines.Last().Say(new TurnEnded(false, "", false));
+            _se.Doc = new("novo.par", @"C:\pecas\novo.par"); _se.Title = "D"; await Tick(other, () => other.OtherDocument);
+            Assert.False(other.CanKeep); // esse já tem conversa: não se apaga
         });
 
         [Fact]

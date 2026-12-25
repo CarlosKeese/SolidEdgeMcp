@@ -23,6 +23,8 @@ namespace SolidEdgeMcp.Chat.Engine
     {
         event Action<ChatEvent> Event;
         bool Running { get; }
+        /// <summary>O que o usuário digita no terminal para entrar de novo na conta.</summary>
+        string LoginCommand { get; }
         /// <param name="resume">Conversa a retomar, ou null para uma nova.</param>
         void Start(string? resume);
         void Send(string text);
@@ -33,7 +35,14 @@ namespace SolidEdgeMcp.Chat.Engine
     /// <summary>Uma linha do stream-json do Claude Code vira zero ou mais eventos. O que não se conhece é ignorado.</summary>
     internal static class StreamJson
     {
-        public static IEnumerable<ChatEvent> Parse(string line)
+        /// <summary>Uma linha em formato inesperado não pode parar a leitura das seguintes.</summary>
+        public static IReadOnlyList<ChatEvent> Parse(string line)
+        {
+            try { return Read(line).ToList(); }
+            catch (Exception ex) { Log.Warn("chat: linha do motor em formato inesperado: " + ex.Message); return []; }
+        }
+
+        private static IEnumerable<ChatEvent> Read(string line)
         {
             Dictionary<string, object>? e;
             try { e = Json.Parse(line) as Dictionary<string, object>; } catch { yield break; }
@@ -81,6 +90,9 @@ namespace SolidEdgeMcp.Chat.Engine
         /// <summary>O motor sobe sem erro com o login vencido; a falha só aparece na primeira resposta, neste texto.</summary>
         internal static bool IsLogin(string error)
             => new[] { "claude auth login", "/login", "Failed to authenticate", "Not logged in", "authentication_error" }.Any(s => error.IndexOf(s, StringComparison.OrdinalIgnoreCase) >= 0);
+
+        /// <summary>A conversa a retomar não existe mais. Qualquer outra falha ao retomar não é motivo para esquecê-la.</summary>
+        internal static bool IsGone(string error) => error.IndexOf("No conversation found", StringComparison.OrdinalIgnoreCase) >= 0;
 
         private static IEnumerable<Dictionary<string, object>> Blocks(Dictionary<string, object> e)
             => Json.Obj(e, "message") is { } m && m.TryGetValue("content", out var c) && c is object[] a ? a.OfType<Dictionary<string, object>>() : [];

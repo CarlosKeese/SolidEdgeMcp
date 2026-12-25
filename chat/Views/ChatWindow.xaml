@@ -113,10 +113,14 @@
       </Border>
 
       <Border DockPanel.Dock="Top" Background="#EEF3FB" Padding="12,6" Visibility="{Binding OtherDocument, Converter={StaticResource Vis}}">
-        <DockPanel>
-          <Button DockPanel.Dock="Right" Content="Abrir a conversa dele" Command="{Binding GoToDocument}" Padding="8,3" Margin="8,0,0,0" />
-          <TextBlock Text="O documento ativo não é o desta conversa." TextWrapping="Wrap" VerticalAlignment="Center" ToolTip="{Binding ConversationDocument}" />
-        </DockPanel>
+        <StackPanel>
+          <TextBlock Text="O documento ativo não é o desta conversa." TextWrapping="Wrap" ToolTip="{Binding ConversationDocument}" />
+          <WrapPanel Margin="0,5,0,0">
+            <Button Content="Continuar nele" Command="{Binding KeepConversation}" Visibility="{Binding CanKeep, Converter={StaticResource Vis}}" Padding="8,3" Margin="0,0,6,2"
+                    ToolTip="Você salvou o documento depois de começar a conversa: ela passa a ser guardada com ele" />
+            <Button Content="Abrir a conversa dele" Command="{Binding GoToDocument}" Padding="8,3" Margin="0,0,0,2" />
+          </WrapPanel>
+        </StackPanel>
       </Border>
 
       <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="#D8DCE3" BorderThickness="0,1,0,0" Padding="12,8,12,10">

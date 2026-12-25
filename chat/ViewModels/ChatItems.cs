@@ -1,14 +1,18 @@
 using System;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using SolidEdgeMcp.Chat.Engine;
+using SolidEdgeMcp.Chat.SolidEdge;
 
 namespace SolidEdgeMcp.Chat.ViewModels
 {
     internal abstract class ChatItem : Observable
     {
         /// <summary>Caracteres invisíveis que invertem ou escondem texto: o usuário tem de ver o que aprova.</summary>
-        internal static string Visible(string s) => Regex.Replace(s, "[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]", m => "\\u" + ((int)m.Value[0]).ToString("X4"));
+        internal static string Visible(string s) => Hidden.Replace(s, m => string.Concat(m.Value.Select(c => "\\u" + ((int)c).ToString("X4"))));
+        // Controle, formato e separadores de linha, por categoria; os que aparecem em branco sem ser espaço; e os de etiqueta (U+E0000 em diante).
+        private static readonly Regex Hidden = new(@"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u00AD\u034F\u115F\u1160\u180E\u2060-\u2069\u2800\u3164\uFFA0-[\r\n\t]]|\uDB40[\uDC00-\uDFFF]");
         internal static string Cut(string s, int max) => s.Length <= max ? s : s.Substring(0, max) + "\n… (" + (s.Length - max) + " caracteres a mais)";
     }
 
@@ -49,6 +53,8 @@ namespace SolidEdgeMcp.Chat.ViewModels
         public string Input { get => _input; private set => Set(ref _input, value); }
         public string Output { get => _output; set => Set(ref _output, Cut(Visible(value), MaxOutput)); }
         public string Document { get => _document; set => Set(ref _document, value); }
+        /// <summary>O documento que o usuário viu no cartão; null enquanto não foi lido.</summary>
+        public ActiveDocument? Seen { get; set; }
         /// <summary>Por que a operação seria recusada agora (guia em leitura); muda enquanto a pergunta está na tela.</summary>
         public string Warning { get => _warning; set => Set(ref _warning, value); }
         public bool CanRemember { get => _canRemember; private set => Set(ref _canRemember, value); }
@@ -68,7 +74,7 @@ namespace SolidEdgeMcp.Chat.ViewModels
         /// <summary>Mostra exatamente o pedido que será executado, e não o que a conversa disse antes.</summary>
         public Task<ConfirmAnswer> Ask(string name, string title, string input, bool canRemember, Action remember)
         {
-            Name = name; Title = title; Input = Visible(input); CanRemember = canRemember; _remember = remember;
+            Name = Visible(name); Title = Visible(title); Input = Visible(input); CanRemember = canRemember; _remember = remember;
             _answer = new TaskCompletionSource<ConfirmAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
             Expanded = true; State = ToolState.Asking;
             return _answer.Task;
