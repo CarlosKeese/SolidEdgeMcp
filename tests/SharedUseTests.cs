@@ -221,8 +221,51 @@ namespace SolidEdgeMcp.Tests
         {
             var open = new List<KeyValuePair<int, string>> { new KeyValuePair<int, string>(10, "Solid Edge - [Placa.par]") };
             Assert.Contains("PID 10 (Solid Edge - [Placa.par])", Se.NotReached(20, open)); Assert.Contains("não está mais aberto", Se.NotReached(20, open));
-            Assert.Contains("está aberto, mas não consegui", Se.NotReached(10, open));
+            Assert.Contains("está aberto, mas não consegui", Se.NotReached(10, open)); Assert.Contains("guia MCP", Se.NotReached(10, open));
             Assert.Contains("Nenhum outro", Se.NotReached(20, new List<KeyValuePair<int, string>>()));
+        }
+
+        /// <summary>Faz o papel da Application: a janela dela é que diz o PID.</summary>
+        [System.Runtime.InteropServices.ComVisible(true)]
+        public sealed class FakeApp
+        {
+            private readonly IntPtr _window;
+            public FakeApp(IntPtr window) { _window = window; }
+            public int hWnd { get { return _window.ToInt32(); } }
+        }
+
+        // PIDs do Windows são múltiplos de 4: estes nunca são de um processo de verdade.
+        [Fact]
+        public void Cada_registro_leva_a_sua_instancia_e_some_ao_desfazer()
+        {
+            object a = new FakeApp(IntPtr.Zero), b = new FakeApp(IntPtr.Zero);
+            int pa = Me + 1, pb = Me + 2;
+            using (InstanceRot.Register(pa, a))
+            {
+                var second = InstanceRot.Register(pb, b);
+                Assert.Same(a, InstanceRot.Get(pa)); Assert.Same(b, InstanceRot.Get(pb));
+                second.Dispose(); second.Dispose();
+                Assert.Null(InstanceRot.Get(pb)); Assert.Same(a, InstanceRot.Get(pa));
+            }
+            Assert.Null(InstanceRot.Get(pa));
+            GC.KeepAlive(a); GC.KeepAlive(b);
+        }
+
+        [Fact]
+        public void Registro_da_guia_acha_o_Solid_Edge_mas_o_PID_da_janela_e_que_vale()
+        {
+            using (var w = new System.Windows.Forms.Control())
+            {
+                var app = new FakeApp(w.Handle);
+                using (InstanceRot.Register(Me, app))
+                using (InstanceRot.Register(Me + 1, app)) // registro que aponta para o Solid Edge errado
+                {
+                    Assert.Same(app, SeInstances.Find(Me));
+                    Assert.Null(SeInstances.Find(Me + 1));
+                }
+                Assert.Null(SeInstances.Find(Me));
+                GC.KeepAlive(app);
+            }
         }
 
         [Fact]

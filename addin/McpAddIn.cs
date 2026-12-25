@@ -17,6 +17,7 @@ namespace SolidEdgeMcp.AddIn
         public const string ProgramId = "SolidEdgeMcp.AddIn.McpAddIn";
 
         internal static GuideHost Host;
+        private static IDisposable _instance;
 
         public override void OnConnection(SolidEdgeFramework.Application application,
             SolidEdgeFramework.SeConnectMode ConnectMode, SolidEdgeFramework.AddIn AddInInstance)
@@ -34,6 +35,10 @@ namespace SolidEdgeMcp.AddIn
             var start = GuideSettings.StartMode;
             Host = new GuideHost(GuideProtocol.PipeFor(pid), Version, start, GuideLog.Write);
             GuideLog.Write("modo inicial: " + GuideProtocol.NameOf(start));
+
+            // Sem o registro a guia funciona igual; só a escolha entre dois Solid Edge volta a depender do nome dos documentos.
+            try { _instance = InstanceRot.Register(pid, application); GuideLog.Write("registrado no Windows como " + InstanceRot.NameFor(pid)); }
+            catch (Exception ex) { GuideLog.Write("registro no Windows: " + ex.Message); }
         }
 
         public override void OnConnectToEnvironment(SolidEdgeFramework.Environment environment, bool firstTime) { }
@@ -47,6 +52,8 @@ namespace SolidEdgeMcp.AddIn
 
         public override void OnDisconnection(SolidEdgeFramework.SeDisconnectMode DisconnectMode)
         {
+            var i = _instance; _instance = null;
+            if (i != null) { try { i.Dispose(); } catch (Exception ex) { GuideLog.Write("registro no Windows: " + ex.Message); } }
             var h = Host; Host = null;
             if (h != null) h.Dispose();
             GuideLog.Write("=== encerrada (" + DisconnectMode + ")");

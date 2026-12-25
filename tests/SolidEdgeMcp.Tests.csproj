@@ -12,5 +12,6 @@
     <Compile Include="..\addin\GuideHost.cs" Link="GuideHost.cs" />
     <ProjectReference Include="..\SolidEdgeMcp.csproj" />
     <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Windows.Forms" />
   </ItemGroup>
 </Project>

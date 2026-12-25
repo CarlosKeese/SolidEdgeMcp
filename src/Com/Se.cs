@@ -80,8 +80,9 @@ namespace SolidEdgeMcp.Com
             if (!open.Exists(p => p.Key == pid))
                 return "O Solid Edge pedido (PID " + pid + ") não está mais aberto. " + (others.Length == 0 ? "Nenhum outro está aberto. " : "Abertos agora: " + others + ". ")
                      + "Não me liguei a outro para não mexer no modelo errado: inicie a conversa de novo a partir do Solid Edge certo.";
-            return "O Solid Edge do PID " + pid + " está aberto, mas não consegui chegar a ele. Abra ou salve nele um documento com nome próprio e tente de novo "
-                 + "(com vários abertos, é pelo documento que se chega a cada um). Confira também se ele e o programa de IA rodam com o mesmo nível de privilégio.";
+            return "O Solid Edge do PID " + pid + " está aberto, mas não consegui chegar a ele. Com vários abertos, quem me leva a cada um é a guia MCP: "
+                 + "abra um documento nele, veja se a guia aparece e tente de novo. Sem a guia (ou com uma anterior à 1.5.0), só chego a ele se tiver aberto "
+                 + "um documento com nome que não se repita nos outros. Confira também se ele e o programa de IA rodam com o mesmo nível de privilégio.";
         }
 
         [DllImport("user32.dll")]
