@@ -32,6 +32,9 @@ AutoEDM quando a ponte dele está ligada. Uso e ferramentas: `README.md`. Plano 
 - **Vez entre processos:** `SeQueue` (mutex por PID do SE) envolve toda ferramenta; `NoQueue = true` só para a que não usa o SE ou só pergunta estado.
 - **Configurar IA** (`src\Setup`): janela do próprio exe (`--configurar`), em processo à parte; só o clique do usuário a abre e nenhuma ferramenta chega nela.
   Muda só a entrada `solid-edge` e recusa o arquivo que não entende. O `~/.claude.json` só se altera pelo comando `claude mcp`. Teste nunca usa arquivo real.
+- **Conversar** (`chat\`, WPF/MVVM em net48, C# atual, sem NuGet, fora do `build.cmd`): processo à parte aberto pela guia com `--se-pid`, cliente do servidor instalado ao lado. O motor
+  (`IChatEngine`) recebe só o servidor `solid-edge`; toda ferramenta passa pela confirmação da janela, e falha no caminho é recusa. Só `readOnlyHint` passa sem perguntar.
+  Nada na janela libera escrita. Não oferecer login nem guardar credencial, e não usar "Claude Code" nem "Anthropic" no nome do botão (termos da Anthropic).
 - **Skills:** `recursos\skills.zip` é gerado por `tools\atualizar-skills.ps1`; correção só no repositório `solid-edge-skills`.
 - O mod `ponte-autoedm` procura frases de `Explain`: o teste `Frases_que_o_mod_procura` as protege.
 - O contrato do pipe é do AutoEDM (`BridgeProtocol.cs`, `BridgeCatalog.cs`). Nenhuma ferramenta dele é compilada aqui.

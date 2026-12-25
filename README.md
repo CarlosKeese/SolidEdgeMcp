@@ -55,6 +55,19 @@ Arquivo com comentário ou erro não é alterado: use "Copiar configuração". A
 As instruções das skills chegam a qualquer uma pela ferramenta `se_guia`. O desinstalador também desfaz essas ligações.
 Sem a guia: `SolidEdgeMcp.exe --configurar`.
 
+### Conversar
+
+Com um documento aberto, clique em **Conversar** na guia MCP. A janela roda o Claude Code instalado neste computador, com a conta de quem já entrou nele;
+ela não vê a senha nem guarda credencial. Sem o Claude Code, ela explica o que instalar.
+
+- A IA recebe **só** as ferramentas do Solid Edge: sem terminal, arquivos ou internet. As configurações e os outros servidores do usuário ficam de fora.
+- **Cada operação que altera pede confirmação,** com os argumentos inteiros, mesmo com a escrita liberada: permitir, permitir nesta conversa ou negar. "Permitir nesta
+  conversa" não existe para o que pode apagar qualquer coisa, como `se_call`. Nenhum botão da janela libera a escrita: quem libera é a guia.
+- **Parar** interrompe a resposta. O que já começou no Solid Edge vai até o fim, e a janela avisa enquanto isso.
+- "Usar a seleção" e "Ver a tela" (esta com a ponte do AutoEDM ligada) dizem à IA para onde olhar.
+- Uma conversa por documento salvo, em `%LOCALAPPDATA%\SolidEdgeMcp\chat`. O histórico que a IA lembra fica com o Claude Code, em `~/.claude/projects`.
+- O que a IA lê (geometria, nomes, imagens da tela) vai para a Anthropic. A janela diz isso antes da primeira conversa.
+
 ### Gerar o pacote
 
 ```powershell
@@ -101,7 +114,7 @@ O Claude Code lista as ferramentas ao conectar e não repete. Se o SE foi aberto
 ### A guia MCP e a trava
 
 O add-in de `addin\` cria a guia **MCP** no Solid Edge: Ligar, Somente leitura, Liberar escrita, Desligar, Status
-(onde também se escolhe em que modo ela começa) e Configurar IA. O servidor pergunta o modo à guia a cada ferramenta:
+(onde também se escolhe em que modo ela começa), Configurar IA e Conversar. O servidor pergunta o modo à guia a cada ferramenta:
 
 | Guia MCP | Leitura | Escrita |
 |---|---|---|
@@ -243,6 +256,11 @@ vistas na tela e dois clientes alterando o mesmo documento.
 com o Solid Edge aberto. Codex, Gemini CLI, Antigravity, Cursor e Copilot seguem a documentação de cada um e foram testados **só pelo formato
 do arquivo**: nenhum está instalado aqui. No SE 2026, em peça: o botão aparece com ícone e dica no mesmo grupo, abre a janela à frente, o segundo
 clique a traz de volta, "Testar" responde e cancelar a confirmação não grava nada. Não testado: montagem e desenho.
+"Conversar", em 25/12/2026, com o Claude Code 2.1.330 e o SE 2026, abrindo a janela direto pelo programa: criar um bloco numa peça nova e conferir as
+medidas, negar outro (nada foi criado), parar com uma operação de 19 s em andamento, retomar depois de o motor cair, ler a tela e a seleção. A janela fecha com o processo
+do Solid Edge (provado com um processo substituto). Com a versão instalada, no mesmo dia, em peça: o botão aparece com ícone e dica no mesmo grupo, abre a janela à frente e o
+segundo clique a traz de volta. Com a guia em somente leitura, a pergunta diz onde liberar, e "Permitir" mesmo assim é recusado pelo servidor, sem criar nada.
+Não testado: liberar a escrita com a pergunta na tela (só nos testes automáticos), login vencido na janela, conversa de um documento salvo reaberta com o modelo real, montagem e desenho.
 
 ## Licença
 
@@ -251,6 +269,7 @@ Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens ne
 
 ## Histórico
 
+- **Não publicado** — botão **Conversar** na guia MCP: janela de conversa com confirmação por operação.
 - **1.5.0** (25/12/2026) — `se_call` passa a se anunciar como escrita destrutiva (um cliente que aprova leituras sozinho a deixava
   passar), e as de leitura não escrevem nem com a escrita liberada. Vez entre programas de IA no mesmo Solid Edge. `--se-pid`.
   `se_guia` leva as skills a quem não as carrega. Textos não falam mais só do Claude. Botão **Configurar IA** na guia MCP.

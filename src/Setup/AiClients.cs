@@ -267,7 +267,8 @@ namespace SolidEdgeMcp.Setup
             catch { return null; }
         }
 
-        public static string Run(string program, string[] args)
+        /// <summary>Sem janela e com a entrada e as saídas redirecionadas. Aceita também o claude.cmd do npm.</summary>
+        public static ProcessStartInfo StartInfo(string program, IEnumerable<string> args)
         {
             var line = string.Join(" ", args.Select(Quote));
             var si = program.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase)
@@ -275,6 +276,12 @@ namespace SolidEdgeMcp.Setup
                 : new ProcessStartInfo(program, line);
             si.UseShellExecute = false; si.CreateNoWindow = true; si.RedirectStandardInput = si.RedirectStandardOutput = si.RedirectStandardError = true;
             si.StandardOutputEncoding = si.StandardErrorEncoding = Encoding.UTF8;
+            return si;
+        }
+
+        public static string Run(string program, string[] args)
+        {
+            var si = StartInfo(program, args);
             si.WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             var text = new StringBuilder();
             using (var p = new Process { StartInfo = si })

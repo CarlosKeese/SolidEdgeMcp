@@ -1,0 +1,159 @@
+<Window x:Class="SolidEdgeMcp.Chat.Views.ChatWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="clr-namespace:SolidEdgeMcp.Chat.Views"
+        xmlns:vm="clr-namespace:SolidEdgeMcp.Chat.ViewModels"
+        Title="Conversar - Solid Edge" Width="460" Height="720" MinWidth="360" MinHeight="420"
+        WindowStartupLocation="CenterScreen" Topmost="{Binding Topmost, Mode=OneWay}" ShowActivated="True"
+        FontFamily="Segoe UI" FontSize="13" Background="#F5F6F8" UseLayoutRounding="True">
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="Vis" />
+    <Style x:Key="Base" TargetType="ButtonBase">
+      <Setter Property="Padding" Value="12,5" />
+      <Setter Property="Background" Value="White" />
+      <Setter Property="BorderBrush" Value="#C5CAD3" />
+      <Setter Property="Foreground" Value="#1F2430" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ButtonBase">
+            <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4">
+              <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#1F5FBF" /></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#1F5FBF" /><Setter TargetName="b" Property="BorderThickness" Value="2" /></Trigger>
+              <Trigger Property="ToggleButton.IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="#DCE8FA" /><Setter TargetName="b" Property="BorderBrush" Value="#1F5FBF" /></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45" /></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="Button" BasedOn="{StaticResource Base}" />
+    <Style TargetType="ToggleButton" BasedOn="{StaticResource Base}" />
+    <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource Base}">
+      <Setter Property="Background" Value="#1F5FBF" /><Setter Property="BorderBrush" Value="#1F5FBF" /><Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style x:Key="Mono" TargetType="TextBox">
+      <Setter Property="FontFamily" Value="Consolas" /><Setter Property="FontSize" Value="12" /><Setter Property="IsReadOnly" Value="True" />
+      <Setter Property="TextWrapping" Value="Wrap" /><Setter Property="BorderThickness" Value="0" /><Setter Property="Background" Value="#F0F2F5" />
+      <Setter Property="Padding" Value="6" /><Setter Property="MaxHeight" Value="220" /><Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+    </Style>
+
+    <DataTemplate DataType="{x:Type vm:UserItem}">
+      <Border Background="#DCE8FA" CornerRadius="8" Padding="10,7" Margin="48,4,0,6" HorizontalAlignment="Right">
+        <TextBox Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" />
+      </Border>
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:AiItem}">
+      <TextBlock v:Markup.Text="{Binding Text}" TextWrapping="Wrap" Margin="2,4,24,8" LineHeight="19" Foreground="#1F2430">
+        <TextBlock.ContextMenu>
+          <ContextMenu><MenuItem Header="Copiar" Command="{Binding Copy}" /></ContextMenu>
+        </TextBlock.ContextMenu>
+      </TextBlock>
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:NoticeItem}">
+      <Border Background="#FFF6DD" BorderBrush="#E8CF8A" BorderThickness="1" CornerRadius="4" Padding="9,6" Margin="0,4,0,6">
+        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Foreground="#5C4708" />
+      </Border>
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ToolItem}">
+      <Border x:Name="card" Background="White" BorderBrush="#D8DCE3" BorderThickness="1" CornerRadius="4" Margin="0,3,0,5" Padding="8,5">
+        <StackPanel>
+          <Expander IsExpanded="{Binding Expanded}">
+            <Expander.Header>
+              <TextBlock TextWrapping="Wrap">
+                <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" · " Foreground="#5B6373" /><Run Text="{Binding StateText, Mode=OneWay}" Foreground="#5B6373" />
+              </TextBlock>
+            </Expander.Header>
+            <StackPanel Margin="0,6,0,2">
+              <TextBlock Foreground="#5B6373" Margin="0,0,0,3"><Run Text="Pedido: " /><Run Text="{Binding Name, Mode=OneWay}" /></TextBlock>
+              <TextBox Style="{StaticResource Mono}" Text="{Binding Input, Mode=OneWay}" />
+              <StackPanel x:Name="result">
+                <TextBlock Text="Resultado" Foreground="#5B6373" Margin="0,6,0,3" />
+                <TextBox Style="{StaticResource Mono}" Text="{Binding Output, Mode=OneWay}" />
+              </StackPanel>
+            </StackPanel>
+          </Expander>
+          <StackPanel Visibility="{Binding Asking, Converter={StaticResource Vis}}" Margin="0,6,0,3">
+            <TextBlock TextWrapping="Wrap"><Run Text="A IA quer fazer isto no Solid Edge. Documento ativo: " /><Run Text="{Binding Document, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
+            <TextBlock x:Name="warning" Text="{Binding Warning}" TextWrapping="Wrap" Foreground="#9A3412" Margin="0,5,0,0" />
+            <WrapPanel Margin="0,8,0,0">
+              <Button Content="Permitir" Command="{Binding Allow}" Style="{StaticResource Primary}" Margin="0,0,6,4" />
+              <Button Content="Permitir nesta conversa" Command="{Binding AllowAlways}" Visibility="{Binding CanRemember, Converter={StaticResource Vis}}" Margin="0,0,6,4" />
+              <Button Content="Negar" Command="{Binding Deny}" Margin="0,0,0,4" />
+            </WrapPanel>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding Asking}" Value="True"><Setter TargetName="card" Property="BorderBrush" Value="#D97706" /><Setter TargetName="card" Property="BorderThickness" Value="2" /></DataTrigger>
+        <DataTrigger Binding="{Binding Output}" Value=""><Setter TargetName="result" Property="Visibility" Value="Collapsed" /></DataTrigger>
+        <DataTrigger Binding="{Binding Warning}" Value=""><Setter TargetName="warning" Property="Visibility" Value="Collapsed" /></DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+  </Window.Resources>
+
+  <Grid>
+    <DockPanel>
+      <Border DockPanel.Dock="Top" Background="White" BorderBrush="#D8DCE3" BorderThickness="0,0,0,1" Padding="12,8">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <ToggleButton Content="À frente" IsChecked="{Binding Topmost}" ToolTip="Mantém esta janela na frente do Solid Edge" Padding="8,4" Margin="6,0,6,0" />
+            <Button Content="Nova conversa" Command="{Binding NewConversation}" ToolTip="Começa do zero; a conversa atual deste documento é substituída" Padding="8,4" />
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Text="{Binding ActiveName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="Documento ativo no Solid Edge" />
+            <TextBlock TextTrimming="CharacterEllipsis" ToolTip="{Binding GuideHelp}" Foreground="#5B6373" FontSize="12">
+              <Run Text="Guia MCP: " /><Run Text="{Binding GuideText, Mode=OneWay}" />
+            </TextBlock>
+            <TextBlock Text="{Binding Ai}" ToolTip="{Binding Usage}" Foreground="#5B6373" FontSize="12" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
+      <Border DockPanel.Dock="Top" Background="#EEF3FB" Padding="12,6" Visibility="{Binding OtherDocument, Converter={StaticResource Vis}}">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Abrir a conversa dele" Command="{Binding GoToDocument}" Padding="8,3" Margin="8,0,0,0" />
+          <TextBlock Text="O documento ativo não é o desta conversa." TextWrapping="Wrap" VerticalAlignment="Center" ToolTip="{Binding ConversationDocument}" />
+        </DockPanel>
+      </Border>
+
+      <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="#D8DCE3" BorderThickness="0,1,0,0" Padding="12,8,12,10">
+        <StackPanel>
+          <DockPanel Margin="0,0,0,6">
+            <TextBlock DockPanel.Dock="Right" Text="{Binding Usage}" Foreground="#5B6373" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="Uso do seu plano, informado pelo Claude Code" />
+            <TextBlock Text="{Binding Status}" Foreground="#1F5FBF" TextWrapping="Wrap" MinHeight="17" />
+          </DockPanel>
+          <TextBox Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54" MaxHeight="160"
+                   VerticalScrollBarVisibility="Auto" Padding="7,6" BorderBrush="#C5CAD3" SpellCheck.IsEnabled="False"
+                   AutomationProperties.Name="Mensagem" ToolTip="Enter envia; Shift+Enter pula linha">
+            <TextBox.InputBindings><KeyBinding Key="Return" Command="{Binding Send}" /></TextBox.InputBindings>
+          </TextBox>
+          <DockPanel Margin="0,8,0,0" LastChildFill="False">
+            <ToggleButton Content="Usar a seleção" IsChecked="{Binding UseSelection}" ToolTip="A IA lê o que está selecionado no Solid Edge" Margin="0,0,6,0" />
+            <ToggleButton Content="Ver a tela" IsChecked="{Binding SeeScreen}" IsEnabled="{Binding CanSeeScreen}" ToolTipService.ShowOnDisabled="True"
+                          ToolTip="A IA olha uma imagem da janela do Solid Edge. Precisa do AutoEDM com a ponte ligada." />
+            <Button DockPanel.Dock="Right" Content="Enviar" Command="{Binding Send}" Style="{StaticResource Primary}" />
+            <Button DockPanel.Dock="Right" Content="Parar" Command="{Binding Stop}" Visibility="{Binding Busy, Converter={StaticResource Vis}}" Margin="0,0,6,0"
+                    ToolTip="Para a resposta. A operação que já começou no Solid Edge vai até o fim." />
+          </DockPanel>
+        </StackPanel>
+      </Border>
+
+      <ScrollViewer v:FollowEnd.On="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12,8">
+        <ItemsControl ItemsSource="{Binding Items}" Focusable="False" />
+      </ScrollViewer>
+    </DockPanel>
+
+    <Border Background="#F5F6F8" Visibility="{Binding ShowPrivacy, Converter={StaticResource Vis}}">
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,32" MaxWidth="460">
+          <TextBlock Text="Antes de começar" FontSize="19" FontWeight="SemiBold" Margin="0,0,0,14" />
+          <TextBlock Text="{Binding Privacy, Mode=OneTime}" TextWrapping="Wrap" LineHeight="20" />
+          <Button Content="Entendi, começar" Command="{Binding AcceptPrivacy}" Style="{StaticResource Primary}" HorizontalAlignment="Left" Margin="0,20,0,0" />
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+  </Grid>
+</Window>

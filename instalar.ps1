@@ -139,9 +139,10 @@ if ($Remover) {
 $pacote = Join-Path $PSScriptRoot 'servidor'
 if (Test-Path $pacote) { $novoExe = Join-Path $pacote 'SolidEdgeMcp.exe'; $novoAddin = Join-Path $PSScriptRoot 'addin' }
 else { $novoExe = Join-Path $PSScriptRoot 'bin\SolidEdgeMcp.exe'; $novoAddin = Join-Path $PSScriptRoot 'addin\bin\Release\net48' }
+$novoChat = Join-Path $(if (Test-Path $pacote) { $pacote } else { Join-Path $PSScriptRoot 'chat\bin\Release\net48' }) 'SolidEdgeMcp.Chat.exe'
 $novoInterop = Join-Path $novoAddin 'Interop.SolidEdge.dll'
 $dlls = 'SolidEdgeMcp.AddIn.dll', 'SolidEdge.Community.AddIn.dll', 'Interop.SolidEdge.dll'
-foreach ($f in @($novoExe) + @($dlls | ForEach-Object { Join-Path $novoAddin $_ })) {
+foreach ($f in @($novoExe, $novoChat) + @($dlls | ForEach-Object { Join-Path $novoAddin $_ })) {
   if (-not (Test-Path $f)) { throw "Falta $f. Extraia o ZIP inteiro antes de instalar (ou, no projeto, rode tools\empacotar.ps1)." }
 }
 $claudes = @(Get-ClaudeDirs)
@@ -150,6 +151,7 @@ foreach ($d in $claudes) { $configs[$d] = Read-Config (Join-Path $d 'claude_desk
 
 New-Item -ItemType Directory -Force $bin, $addin | Out-Null
 Update-Server $bin
+Update-File $novoChat (Join-Path $bin 'SolidEdgeMcp.Chat.exe')      # só aqui: quem o abre é a guia, e a extensão do Claude não precisa dele
 Write-Host "[1/3] Servidor em $bin"
 
 # --- guia MCP

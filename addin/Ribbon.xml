@@ -22,6 +22,9 @@
       <button id="6" size="large" label="Configurar IA" imageId="6" showLabel="true"
               screentip="Liga programas de IA ao Solid Edge"
               supertip="Mostra os programas de IA deste computador (Claude, Codex, Gemini, Copilot e outros) e liga, testa ou desliga cada um. Não muda o modo da guia." />
+      <button id="7" size="large" label="Conversar" imageId="7" showLabel="true"
+              screentip="Abre uma janela para conversar com a IA"
+              supertip="A IA lê o documento aberto e pede a sua confirmação, na janela, antes de cada alteração. Usa o Claude Code instalado neste computador, com a sua conta. Não muda o modo da guia." />
     </group>
   </tab>
 </ribbon>

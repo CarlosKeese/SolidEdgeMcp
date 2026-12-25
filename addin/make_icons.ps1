@@ -57,6 +57,11 @@ function New-IconDib([int]$id) {
             $g.FillRectangle((BrushOf $blue), 3, 5, 10, 3)
             $g.FillPie((BrushOf $blue), 3, 3, 10, 9, 0, 180)
             $g.DrawLine($w, 8, 11, 8, 16) }
+        7 { # Conversar: balão azul com três pontos
+            $g.FillEllipse((BrushOf $blue), 1, 1, 14, 11)
+            $g.FillPolygon((BrushOf $blue), (Pts @(3, 9, 3, 15, 8, 11)))
+            $w = BrushOf ([System.Drawing.Color]::White)
+            foreach ($x in 4, 7, 10) { $g.FillRectangle($w, $x, 5, 2, 2) } }
     }
     $g.Dispose()
     $ms = New-Object System.IO.MemoryStream
@@ -87,7 +92,7 @@ function Write-ResHeader([UInt32]$dataSize, [UInt16]$typeOrd, [UInt16]$nameOrd, 
 # Cabeçalho nulo obrigatório no início do .res
 Write-ResHeader 0 0 0 0
 
-foreach ($id in 1..6) {
+foreach ($id in 1..7) {
     [byte[]]$dib = New-IconDib $id
     Write-Output ("  id {0}: DIB {1} bytes" -f $id, $dib.Length)
     Write-ResHeader ([UInt32]$dib.Length) 2 ([UInt16]$id) 0x1030  # type 2 = RT_BITMAP

@@ -13,6 +13,10 @@ Quem decide é você, na guia MCP. Ela começa em somente leitura.
 - Liberar escrita: a IA pode criar e alterar documentos.
 - Desligar: a IA não lê nem altera.
 
+CONVERSAR DENTRO DO SOLID EDGE
+O botão Conversar da guia MCP abre uma janela de conversa. Ela usa o Claude Code deste computador, com a sua conta.
+Toda operação que altera pede a sua confirmação na janela. O que a IA lê da peça vai para a Anthropic.
+
 SE AS FERRAMENTAS NÃO APARECEREM NO CLAUDE
 Arraste o arquivo da pasta claude\ (.mcpb) para Configurações > Extensões e ligue "Permitir alterações".
 A guia MCP continua mandando.

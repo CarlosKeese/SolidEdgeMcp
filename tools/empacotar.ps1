@@ -13,12 +13,14 @@ $achadas = [ordered]@{
   'mcpb\manifest.json' = $versao
   'SolidEdgeMcp.csproj' = ([xml](Get-Content "$raiz\SolidEdgeMcp.csproj")).SelectSingleNode('//Version').InnerText
   'addin\SolidEdgeMcp.AddIn.csproj' = ([xml](Get-Content "$raiz\addin\SolidEdgeMcp.AddIn.csproj")).SelectSingleNode('//Version').InnerText
+  'chat\SolidEdgeMcp.Chat.csproj' = ([xml](Get-Content "$raiz\chat\SolidEdgeMcp.Chat.csproj")).SelectSingleNode('//Version').InnerText
   'src\Program.cs' = [regex]::Match([IO.File]::ReadAllText("$raiz\src\Program.cs"), 'ServerVersion = "([^"]+)"').Groups[1].Value
 }
 if (@($achadas.Values | Select-Object -Unique).Count -ne 1) { throw "Versões diferentes: $(($achadas.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ', ')" }
 
 & "$raiz\build.cmd"; if ($LASTEXITCODE) { throw 'Falhou a compilação do servidor.' }
 dotnet build "$raiz\addin\SolidEdgeMcp.AddIn.csproj" -c Release --nologo -v q; if ($LASTEXITCODE) { throw 'Falhou a compilação da guia.' }
+dotnet build "$raiz\chat\SolidEdgeMcp.Chat.csproj" -c Release --nologo -v q; if ($LASTEXITCODE) { throw 'Falhou a compilação do chat.' }
 if (-not $SemTestes) { dotnet test "$raiz\tests\SolidEdgeMcp.Tests.csproj" -c Release --nologo -v q; if ($LASTEXITCODE) { throw 'Testes falharam.' } }
 
 # Nomes com barra normal: o Compress-Archive do PowerShell 5.1 grava "\", e o Claude recusaria o .mcpb.
@@ -36,7 +38,7 @@ $zip = "$dist\SolidEdgeMcp-$versao.zip"
 New-Zip $zip ($licencas + [ordered]@{
   'instalar.cmd' = "$raiz\tools\dist\instalar.cmd"; 'desinstalar.cmd' = "$raiz\tools\dist\desinstalar.cmd"
   'LEIAME.txt' = "$raiz\tools\dist\LEIAME.txt"; 'instalar.ps1' = "$raiz\instalar.ps1"
-  'servidor/SolidEdgeMcp.exe' = "$raiz\bin\SolidEdgeMcp.exe"
+  'servidor/SolidEdgeMcp.exe' = "$raiz\bin\SolidEdgeMcp.exe"; 'servidor/SolidEdgeMcp.Chat.exe' = "$raiz\chat\bin\Release\net48\SolidEdgeMcp.Chat.exe"
   'addin/SolidEdgeMcp.AddIn.dll' = "$net\SolidEdgeMcp.AddIn.dll"; 'addin/SolidEdge.Community.AddIn.dll' = "$net\SolidEdge.Community.AddIn.dll"
   'addin/Interop.SolidEdge.dll' = "$net\Interop.SolidEdge.dll"; "claude/solid-edge-$versao.mcpb" = $mcpb
 })
