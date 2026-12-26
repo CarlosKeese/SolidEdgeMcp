@@ -48,7 +48,7 @@ namespace SolidEdgeMcp.Tests
     /// <summary>Conferência em montagem (docs/PLANO_CONFERENCIA.md, fase 2). As situações são as medidas no SE 226.00.11.04.</summary>
     public class AssemblyCheckTests : IDisposable
     {
-        private const string Same = "Asm1: sem mudança nas peças, nas posições nem na situação das relações";
+        private const string Same = "Asm1: mesmas peças, posições e situações nesta montagem; o interior das peças e submontagens não é medido";
         private const int Well = 1, Fixed = 2, Over = 32776;
         private readonly FakeAsm _asm = new FakeAsm();
         private readonly FakeApp _app;
@@ -70,6 +70,7 @@ namespace SolidEdgeMcp.Tests
         {
             _asm.Type = type; _asm.Relate(1, 2);
             var r = Around(() => { }); Assert.Equal(Same, r.Line); Assert.Empty(r.Warnings);
+            Assert.DoesNotContain("sem mudança", r.Line); // o que mudou dentro de uma peça ou submontagem não foi lido
         }
 
         [Fact]
@@ -140,7 +141,7 @@ namespace SolidEdgeMcp.Tests
         {
             var rel = _asm.Relate(1, 2);
             var r = Around(() => rel.DetailedStatus = 2); Assert.Equal("Asm1: relações: mesma quantidade, mudou tipo, ordem ou situação", r.Line); Assert.Empty(r.Warnings);
-            Assert.Equal("Asm1: nome: bloco.par:1 → base.par:1", Around(() => _asm[1].Name = "base.par:1").Line);
+            Assert.Equal("Asm1: nome ou arquivo: bloco.par:1 → base.par:1", Around(() => _asm[1].Name = "base.par:1").Line);
         }
 
         [Fact]

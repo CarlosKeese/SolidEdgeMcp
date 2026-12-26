@@ -158,6 +158,11 @@ Provada com o exe compilado, em montagens descartáveis; os casos estão no READ
 - **"Andou sem ser a do pedido" só quando a ferramenta diz quem pode andar** (`ChangeCheck.Movers`). O `se_call` não sabe, então só mostra quem andou.
 - **Achado:** ao soltar peças com `se_unground`, uma relação que estava "entre fixas" passou a governar e puxou uma peça 60 mm. Antes ninguém avisava.
 - Montagem não tem contagem de desfazer: o aviso 5 não vale nela.
+- **Prova num molde real, depois do merge:** com o molde como submontagem, mudar a extração dentro dele saía como "sem mudança nas peças". A linha agora diz "mesmas
+  peças, posições e situações nesta montagem; o interior das peças e submontagens não é medido".
+- Trocar uma peça por outra (`Occurrence.Replace`) mantém o `OccurrenceID`: aparece como "nome ou arquivo", não como entrada e saída.
+- **Achado:** fechar por API uma montagem cuja exibição mudou abre a pergunta "Salvar Configuração" e trava a chamada até alguém responder. Com
+  `Application.DisplayAlerts = false` ela não aparece.
 
 Limites: só o primeiro nível, mudança de folga que não move ninguém não aparece, e as features da própria montagem não são lidas. O `se_relate` ainda repete em
 `warnings` o que a conferência diz em `avisos`.
