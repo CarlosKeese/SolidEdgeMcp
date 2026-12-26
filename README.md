@@ -90,7 +90,7 @@ powershell -ExecutionPolicy Bypass -File tools\testar-instalador.ps1  # instala 
 | `se_get` | avalia um caminho como `doc.Models.Item(1).Body` | não |
 | `se_call` | chama método/propriedade com marshaling correto | **pode**: anunciada como escrita destrutiva; sem escrita liberada, só `Get*/Is*/Has*/Convert*/Find*/Item` |
 | `se_guia` | consulta as [skills do Solid Edge](https://github.com/CarlosKeese/solid-edge-skills): receitas, armadilhas e erros, por assunto ou busca | não |
-| `se_api_search` | busca por regex em toda a API do Solid Edge instalado: assinatura, descrição oficial, biblioteca e as notas medidas da skill sobre o membro | não |
+| `se_api_search` | busca por regex em toda a API do Solid Edge instalado: assinatura, descrição oficial, biblioteca e as notas medidas da skill sobre o membro; funciona também com ele fechado | não |
 | `se_api_dump` | regera o arquivo que a busca consulta (raro: a busca gera sozinha, uma vez por versão do Solid Edge) | não |
 | `se_hole_table` | HOLES.TXT e bancos `.xlsx` de furos, com as strings exatas que a API aceita | não |
 | `se_occurrence_faces` | faces de uma ocorrência com handle, Ø, caixa e **ponto sobre a face já em coordenadas da montagem** (vértice → aresta → parâmetro u,v; `pointFrom` diz qual) | não |
@@ -180,10 +180,18 @@ ativo (peça, chapa ou montagem), medido antes e depois:
 ```
 
 `avisos` só aparece quando há o que olhar: feature que falhou (a nova ou uma antiga que quebrou), feature sem efeito, corpo que sumiu,
-surgiu ou deixou de ser sólido, e histórico de desfazer perdido. Uma chamada que deu erro também traz a conferência, porque o SE às vezes muda o
+surgiu ou deixou de ser sólido, superfície que não chegou a ser criada, e histórico de desfazer perdido. Uma chamada que deu erro também traz a conferência, porque o SE às vezes muda o
 modelo e lança o erro. Ela só lê e nunca desfaz nada. O que não foi lido sai como `não medido`, nunca como "sem mudança"; desenho e
 soldagem ainda são assim. Custa duas leituras por escrita (cerca de 20 ms cada em peça simples, 90 ms com 50 features); se duas seguidas passarem de 1 s, as próximas
 daquela peça contam só corpos, faces e features.
+
+Superfícies e corpos de construção também são medidos (faces, área, caixa e se fecharam em sólido):
+
+```json
+"conferencia": "Peça7: volume igual; faces iguais; caixa igual; features iguais; construções 1 → 2 (faces 5 → 6; área 5600 → 6600 mm², +1000); itens na árvore 5 → 6"
+```
+
+A área é lida até 300 faces somadas; acima disso, como numa malha importada, sai `área não medida`. Uma construção sem corpo (suprimida ou já unida ao sólido) sai como `não respondeu`.
 
 Em montagem, ela diz que peças entraram, saíram, andaram ou mudaram de situação, e quantas relações há:
 
@@ -306,6 +314,10 @@ Depois da revisão do código, com a versão nova instalada, no mesmo dia e com 
 Conferência automática, em 26/12/2026, com o exe compilado (e, no furo certo e no corte com falha, também pelo conector instalado), em peças descartáveis: furo certo (ordenado e síncrono), corte no ar com falha,
 ressalto suprimido que quebrou o furo dele, escala 1:1 sem efeito, erro com o modelo já alterado, histórico de desfazer zerado, base apagada e chapa. Não testado: peça grande o bastante
 para a conferência resumida, corpo separado e edição dentro da montagem (os dois primeiros, só nos testes automáticos).
+
+Conferência de superfícies, na mesma data, com o exe compilado, em blocos descartáveis de 6 faces: copiar faces (1, 5 e as 6, que fecham em sólido), offset, mudar a distância, suprimir e apagar no ordenado;
+copiar e apagar no síncrono, e o offset síncrono que devolve OK sem criar superfície. De 17 a 45 ms por leitura. Não testado: superfície de queima real com muitas faces, malha importada, costura, e superfícies
+unidas ao sólido (só nos testes automáticos).
 
 Conferência em montagem, na mesma data, com o exe compilado (e, no encosto e na peça sobredefinida, também pela 1.7.0 instalada), em montagens descartáveis de um bloco repetido: mover e girar por `se_call`,
 encosto que arrasta a peça ligada, conflito, peça sobredefinida, relação entre fixas, inserir, soltar, apagar a base e erro sem mudança. Com 250 peças e 250
