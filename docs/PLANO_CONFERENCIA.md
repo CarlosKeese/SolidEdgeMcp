@@ -1,6 +1,6 @@
 # Plano: conferência automática depois de cada escrita
 
-> **Estado (2026-12-26):** fases 0, 1 (peça e chapa) e 2 (montagem) feitas no SE 226.00.11.04 e publicadas na 1.7.0. Fase 3 (ferramentas do AutoEDM) publicada na 1.8.0. Superfícies: prontas, não publicadas. Ideia vinda do [bob](https://github.com/bndrwe/bob), que devolve as medidas de cada peça a cada execução.
+> **Estado (2026-12-26):** fases 0, 1 (peça e chapa) e 2 (montagem) feitas no SE 226.00.11.04 e publicadas na 1.7.0. Fase 3 (ferramentas do AutoEDM) publicada na 1.8.0. Superfícies: na 1.10.0. Ideia vinda do [bob](https://github.com/bndrwe/bob), que devolve as medidas de cada peça a cada execução.
 
 ## Objetivo
 
@@ -189,7 +189,7 @@ Provada com o exe compilado e o add-in real, em documentos descartáveis; os cas
 
 Limites: vale o documento ativo, então a peça criada ou alterada em segundo plano por uma ferramenta de montagem só aparece se mudar as peças da montagem.
 
-### Superfícies (2026-12-26, depois da 1.9.0, ainda não publicado)
+### Superfícies, na 1.10.0 (2026-12-26)
 
 Até a 1.9.0, das construções só se contava a quantidade. Provado com o exe compilado, em blocos descartáveis, nos dois ambientes.
 
