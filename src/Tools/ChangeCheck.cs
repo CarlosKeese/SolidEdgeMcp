@@ -1,0 +1,374 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.Linq;
+using SolidEdgeMcp.Com;
+
+namespace SolidEdgeMcp.Tools
+{
+    /// <summary>
+    /// Conferência automática da escrita (docs/PLANO_CONFERENCIA.md): uma foto do documento ativo antes, outra depois,
+    /// e uma linha com o que mudou de fato. O Solid Edge não lança erro quando uma feature falha.
+    /// Só lê, nunca lança exceção e nunca muda o resultado da ferramenta. O que não foi lido sai como "não medido".
+    /// </summary>
+    internal sealed class ChangeCheck
+    {
+        /// <summary>Aplicação já conectada. A foto nunca reconecta: com o SE caído, mediria outra instância.</summary>
+        internal static Func<object> App = ConnectedApp;
+        /// <summary>Duas fotos seguidas mais lentas que isto: as próximas daquele documento são resumidas. Uma só pode ser a janela abrindo.</summary>
+        internal static int SlowMs = 1000;
+        /// <summary>Com um diálogo aberto no SE, cada leitura esperaria o filtro inteiro (60 s).</summary>
+        private const int BusyMs = 5000;
+        private static readonly Dictionary<string, int> Slow = new Dictionary<string, int>();
+
+        private Snapshot _before;
+
+        internal static object ConnectedApp() { return Se.Current; }
+        internal static void ForgetSlow() { Slow.Clear(); }
+
+        /// <summary>Foto de antes. Só a primeira vale.</summary>
+        public void Before() { if (_before == null) _before = Take(); }
+
+        /// <summary>Foto de depois, comparada com a de antes. null = a ferramenta não chegou a pedir escrita.</summary>
+        public CheckResult After(bool undoing)
+        {
+            if (_before == null) return null;
+            var after = Take();
+            Log.Info("conferência: fotos em " + _before.Ms + " e " + after.Ms + " ms");
+            try { return Compare(_before, after, undoing); }
+            catch (Exception ex) { Log.Error("conferência: " + ex); return new CheckResult { Line = "não medido: " + ex.Message }; }
+        }
+
+        // ------------------------------------------------------------------ foto
+
+        private static Snapshot Take()
+        {
+            var s = new Snapshot();
+            var sw = Stopwatch.StartNew();
+            int timeout = OleMessageFilter.TimeoutMs;
+            try
+            {
+                OleMessageFilter.TimeoutMs = Math.Min(timeout, BusyMs);
+                Se.KeepHandles = true;
+                Read(App(), s);
+            }
+            catch (Exception ex) { s.Reason = Why(ex); }
+            finally { Se.KeepHandles = false; OleMessageFilter.TimeoutMs = timeout; }
+            s.Ms = sw.ElapsedMilliseconds;
+            if (s.Key != null && !s.Light) Slow[s.Key] = s.Ms > SlowMs ? SlowPhotos(s.Key) + 1 : 0;
+            return s;
+        }
+
+        private static int SlowPhotos(string key) { int n; return Slow.TryGetValue(key, out n) ? n : 0; }
+
+        private static void Read(object app, Snapshot s)
+        {
+            if (app == null) { s.Reason = "sem conexão com o Solid Edge"; return; }
+            if (Count(Se.Get(app, "Documents")) == 0) { s.NoDocument = true; s.Reason = "nenhum documento aberto"; return; }
+            var doc = Optional(() => Se.Get(app, "ActiveDocument")); // logo depois de um Close, E_FAIL
+            if (doc == null) { s.Reason = "o Solid Edge não informou o documento ativo"; return; }
+            s.Name = Se.SafeStr(Se.Get(doc, "Name")) ?? "(sem nome)";
+            s.Key = Se.SafeStr(Optional(() => Se.Get(doc, "FullName"))) ?? s.Name;
+            s.Reason = Unsupported(Se.ToInt(Se.Get(doc, "Type"), -1));
+            if (s.Reason != null) return;
+
+            s.Light = SlowPhotos(s.Key) >= 2;
+            int features = 0;
+            var bodies = new List<BodyShot>();
+            var models = Se.Get(doc, "Models");
+            for (int i = 1, n = Count(models); i <= n; i++)
+            {
+                var model = Se.Member(models, "Item", i);
+                features += Count(Se.Get(model, "Features"));
+                var body = Se.Get(model, "Body");
+                if (body != null) bodies.Add(ReadBody(body, s.Light));
+            }
+            s.Bodies = bodies;
+            s.Features = features;
+            var tree = Optional(() => Se.Get(doc, "DesignEdgebarFeatures"));
+            if (s.Light) return;
+
+            s.Constructions = Count(Se.Get(doc, "Constructions"));
+            if (tree != null) s.Tree = ReadTree(tree);
+            var undo = Optional(() => Se.Call(doc, "UndoTransactionCount"));
+            if (undo != null) s.Undo = Se.ToInt(undo, 0);
+            s.Dirty = Convert.ToBoolean(Optional(() => Se.Get(doc, "Dirty")) ?? false, CultureInfo.InvariantCulture);
+        }
+
+        private static BodyShot ReadBody(object body, bool light)
+        {
+            var b = new BodyShot { Faces = Count(Se.Member(body, "Faces", 1)) };
+            if (light) return b;
+            b.Solid = Convert.ToBoolean(Se.Get(body, "IsSolid"), CultureInfo.InvariantCulture);
+            if (b.Solid) b.Volume = Convert.ToDouble(Se.Get(body, "Volume"), CultureInfo.InvariantCulture) * 1e9;
+            string route;
+            b.Box = Se.RangeMm(body, true, out route);
+            return b;
+        }
+
+        /// <summary>Só nome e situação: cada leitura a mais pesa em árvore grande. O nome que o usuário vê, só das que falharam.</summary>
+        private static List<FeatureShot> ReadTree(object tree)
+        {
+            var list = new List<FeatureShot>();
+            for (int i = 1, n = Count(tree); i <= n; i++)
+            {
+                int at = i;
+                var f = Optional(() => Se.Member(tree, "Item", at));
+                var status = f == null ? null : Optional(() => Se.Get(f, "Status"));
+                var shot = new FeatureShot
+                {
+                    Name = (f == null ? null : Se.SafeStr(Optional(() => Se.Get(f, "Name")))) ?? "(sem nome)",
+                    Status = status == null ? 0 : Convert.ToInt64(status, CultureInfo.InvariantCulture)
+                };
+                if (shot.Failed) shot.Shown = Se.SafeStr(Optional(() => Se.Get(f, "EdgebarName")));
+                list.Add(shot);
+            }
+            return list;
+        }
+
+        private static string Unsupported(int type)
+        {
+            switch (type) // DocumentTypeConstants
+            {
+                case 1: case 4: case 8: case 9: return null; // peça e chapa
+                case 2: return "desenho";
+                case 3: case 7: case 10: return "montagem";
+                case 6: return "soldagem";
+                default: return "tipo de documento " + type;
+            }
+        }
+
+        private static int Count(object collection) { return Convert.ToInt32(Se.Get(collection, "Count"), CultureInfo.InvariantCulture); }
+
+        /// <summary>Leitura dispensável: falhou, fica sem. Solid Edge ocupado ou caído interrompe a foto inteira.</summary>
+        private static object Optional(Func<object> read)
+        {
+            try { return read(); }
+            catch (Exception ex)
+            {
+                var hr = ComErrors.HResult(ex);
+                if (hr == 0x80010001 || hr == 0x8001010A || ComErrors.IsDisconnect(ex)) throw;
+                return null;
+            }
+        }
+
+        // ------------------------------------------------------------------ comparação (sem COM)
+
+        /// <param name="undoing">A chamada foi o próprio Undo: o histórico diminui de propósito.</param>
+        internal static CheckResult Compare(Snapshot a, Snapshot b, bool undoing)
+        {
+            var r = new CheckResult { NoDocument = a.Key == null && b.Key == null };
+            if (b.NoDocument && a.Key != null) { r.Line = "nenhum documento aberto agora (antes: " + a.Name + ")"; return r; }
+            if (b.Key == null) { r.Line = "não medido: " + b.Reason; return r; }
+            if (a.NoDocument || (a.Key != null && a.Key != b.Key))
+            {
+                r.Line = "documento ativo agora é " + b.Name + ": " + (b.Reason != null ? "não medido: " + b.Reason : Describe(b));
+                return r;
+            }
+            if (b.Reason != null) { r.Line = b.Name + ": não medido: " + b.Reason; return r; }
+            if (a.Reason != null) { r.Line = b.Name + ": não medido antes (" + a.Reason + "); agora " + Describe(b); return r; }
+
+            if (a.Light || b.Light) CompareLight(a, b, r);
+            else CompareFull(a, b, r);
+
+            int before = a.Bodies.Count, after = b.Bodies.Count;
+            if (after == 0 && before > 0) r.Warnings.Add("O corpo sumiu.");
+            else if (after < before) r.Warnings.Add("Corpos " + before + " → " + after + ": sumiu ou foi unido a outro.");
+            else if (before > 0 && after > before) r.Warnings.Add("Surgiu um corpo separado (corpos " + before + " → " + after + "). Se era para unir, confira.");
+            if (!undoing && b.Dirty && a.Undo > 0 && b.Undo == 0)
+                r.Warnings.Add("O histórico de desfazer foi a zero (tinha " + Steps(a.Undo.Value) + ") com alterações não salvas: o Ctrl+Z do usuário não volta mais.");
+            return r;
+        }
+
+        private static void CompareLight(Snapshot a, Snapshot b, CheckResult r)
+        {
+            var parts = new List<string>();
+            if (a.Bodies.Count != b.Bodies.Count) parts.Add("corpos " + a.Bodies.Count + " → " + b.Bodies.Count);
+            if (a.Faces != b.Faces) parts.Add("faces " + a.Faces + " → " + b.Faces);
+            if (a.Features != b.Features) parts.Add("features " + a.Features + " → " + b.Features);
+            r.Line = b.Name + ": conferência resumida (peça lenta de medir): "
+                   + (parts.Count == 0 ? "mesma quantidade de corpos, faces e features" : string.Join("; ", parts)) + "; volume e falhas não medidos";
+        }
+
+        private static void CompareFull(Snapshot a, Snapshot b, CheckResult r)
+        {
+            double? va = a.Volume, vb = b.Volume;
+            bool measured = va.HasValue && vb.HasValue && a.HasBoxes && b.HasBoxes;
+            bool sameVolume = va.HasValue && vb.HasValue && SameVolume(va.Value, vb.Value);
+            bool sameBox = a.HasBoxes && b.HasBoxes && SameBoxes(a, b);
+            bool sameSolid = measured && sameVolume && sameBox && a.Faces == b.Faces && a.Bodies.Count == b.Bodies.Count;
+            bool treeRead = a.Tree != null && b.Tree != null;
+            bool sameTree = treeRead && a.Features == b.Features && a.Constructions == b.Constructions && SameTree(a.Tree, b.Tree);
+
+            if (sameSolid && sameTree) r.Line = b.Name + ": sem mudança no sólido nem na árvore";
+            else
+            {
+                var parts = new List<string>();
+                if (!va.HasValue || !vb.HasValue) parts.Add("volume não medido");
+                else if (sameVolume) parts.Add("volume igual");
+                else parts.Add("volume " + Num(va.Value) + " → " + Num(vb.Value) + " mm³ (" + Delta(vb.Value - va.Value) + ")");
+                parts.Add(a.Faces == b.Faces ? "faces iguais" : "faces " + a.Faces + " → " + b.Faces);
+                parts.Add(!a.HasBoxes || !b.HasBoxes ? "caixa não medida" : sameBox ? "caixa igual" : BoxChange(a, b));
+                parts.Add(a.Features == b.Features ? "features iguais" : "features " + a.Features + " → " + b.Features);
+                if (a.Bodies.Count != b.Bodies.Count) parts.Add("corpos " + a.Bodies.Count + " → " + b.Bodies.Count);
+                if (a.Constructions != b.Constructions) parts.Add("construções " + a.Constructions + " → " + b.Constructions);
+                if (!treeRead) parts.Add("árvore não medida");
+                else if (a.Tree.Count == b.Tree.Count) { if (!SameTree(a.Tree, b.Tree)) parts.Add("na árvore mudou nome, ordem ou situação de item"); }
+                else if (b.Tree.Count - a.Tree.Count != b.Features - a.Features) parts.Add("itens na árvore " + a.Tree.Count + " → " + b.Tree.Count);
+                r.Line = b.Name + ": " + string.Join("; ", parts);
+            }
+
+            if (treeRead) TreeWarnings(a, b, sameSolid, r);
+            if (a.Bodies.Count == b.Bodies.Count && b.Bodies.Count(x => x.Solid) < a.Bodies.Count(x => x.Solid)) r.Warnings.Add("O corpo deixou de ser sólido.");
+        }
+
+        private static void TreeWarnings(Snapshot a, Snapshot b, bool sameSolid, CheckResult r)
+        {
+            var failed = new List<string>();
+            var noEffect = new List<string>();
+            foreach (var g in b.Tree.GroupBy(f => f.Name))
+            {
+                var old = a.Tree.Where(f => f.Name == g.Key).ToList();
+                bool isNew = g.Count() > old.Count;
+                if (g.Count(f => f.Failed) > old.Count(f => f.Failed))
+                {
+                    var label = g.Last(f => f.Failed).Label;
+                    failed.Add(isNew ? label + " entrou com FALHA na árvore. Apague antes de tentar de novo." : label + " passou a FALHAR.");
+                }
+                else if (isNew) noEffect.Add(g.Key);
+            }
+            r.Warnings.AddRange(failed.Take(5));
+            if (failed.Count > 5) r.Warnings.Add("E mais " + (failed.Count - 5) + " com falha: veja se_feature_tree.");
+            if (sameSolid && b.Features > a.Features && noEffect.Count > 0)
+                r.Warnings.Add(string.Join(", ", noEffect.Take(5)) + ": entrou na árvore sem mudar volume, faces nem caixa.");
+        }
+
+        private static string Describe(Snapshot s)
+        {
+            if (s.Bodies.Count == 0) return "sem corpo";
+            var t = (s.Bodies.Count > 1 ? s.Bodies.Count + " corpos, " : "") + s.Faces + (s.Faces == 1 ? " face" : " faces");
+            return s.Light ? t + " (conferência resumida)" : t + ", " + (s.Volume.HasValue ? Num(s.Volume.Value) + " mm³" : "volume não medido");
+        }
+
+        /// <summary>Ruído medido entre duas leituras: até 4e-15 relativo.</summary>
+        internal static bool SameVolume(double x, double y) { return Math.Abs(x - y) <= 1e-9 * Math.Max(Math.Abs(x), Math.Abs(y)); }
+
+        private static bool Near(double x, double y) { return Math.Abs(x - y) < 1e-6; } // mm
+
+        private static bool SameBoxes(Snapshot a, Snapshot b)
+        {
+            if (a.Bodies.Count != b.Bodies.Count) return SameBox(a.Box, b.Box);
+            return !a.Bodies.Where((x, i) => !SameBox(x.Box, b.Bodies[i].Box)).Any();
+        }
+
+        private static bool SameBox(double[] x, double[] y)
+        {
+            if (x == null || y == null) return x == y;
+            return !x.Where((v, i) => !Near(v, y[i])).Any();
+        }
+
+        private static bool SameTree(List<FeatureShot> x, List<FeatureShot> y)
+        {
+            return x.Count == y.Count && !x.Where((f, i) => f.Name != y[i].Name || f.Status != y[i].Status).Any();
+        }
+
+        private static string BoxChange(Snapshot a, Snapshot b)
+        {
+            double[] x = a.Box, y = b.Box;
+            if (x == null) return "caixa nenhuma → " + Size(y) + " mm";
+            if (y == null) return "caixa " + Size(x) + " mm → nenhuma";
+            if (SameBox(x, y)) return "caixa total igual, a de um dos corpos mudou";
+            if (Enumerable.Range(0, 3).All(i => Near(x[i + 3] - x[i], y[i + 3] - y[i]))) return "caixa do mesmo tamanho, em outra posição";
+            return Size(x) == Size(y) ? "caixa mudou menos de 0,01 mm" : "caixa " + Size(x) + " → " + Size(y) + " mm";
+        }
+
+        private static string Size(double[] b) { return string.Join(" × ", Enumerable.Range(0, 3).Select(i => Num(b[i + 3] - b[i]))); }
+        private static string Steps(int n) { return n == 1 ? "1 passo" : n + " passos"; }
+        private static string Num(double v) { return v.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', ','); }
+
+        private static string Delta(double d)
+        {
+            var abs = Math.Abs(d);
+            return (d < 0 ? "−" : "+") + (abs >= 0.01 ? Num(abs) : abs.ToString("G3", CultureInfo.InvariantCulture).Replace('.', ','));
+        }
+
+        /// <summary>O motivo, sem as dicas do ComErrors: elas são para quem fez a chamada, não para a leitura da conferência.</summary>
+        private static string Why(Exception ex)
+        {
+            var hr = ComErrors.HResult(ex);
+            if (hr == 0x80010001 || hr == 0x8001010A) return "Solid Edge ocupado ou com um diálogo aberto";
+            var text = ComErrors.Describe(ex);
+            int end = text.IndexOf("): ", StringComparison.Ordinal);
+            if (end > 0) return text.Substring(0, end + 1);
+            return text.Length <= 200 ? text : text.Substring(0, 200) + "…";
+        }
+    }
+
+    /// <summary>O que a conferência diz: uma linha sempre, avisos só quando há algo errado.</summary>
+    internal sealed class CheckResult
+    {
+        public string Line;
+        public readonly List<string> Warnings = new List<string>();
+        /// <summary>Não havia documento em nenhuma das fotos.</summary>
+        public bool NoDocument;
+
+        /// <summary>Para juntar a um texto (mensagem de erro).</summary>
+        public string AsText() { return "Conferência: " + Line + string.Concat(Warnings.Select(w => "\nAviso: " + w)); }
+    }
+
+    internal sealed class Snapshot
+    {
+        /// <summary>null = documento não identificado.</summary>
+        public string Key;
+        public string Name;
+        /// <summary>Por que não foi medido; null = medido.</summary>
+        public string Reason;
+        public bool NoDocument;
+        /// <summary>Resumida: só quantidade de corpos, faces e features.</summary>
+        public bool Light;
+        public long Ms;
+        public List<BodyShot> Bodies = new List<BodyShot>();
+        /// <summary>Features dos corpos (Model.Features). A árvore conta também os planos de referência.</summary>
+        public int Features;
+        public int Constructions;
+        /// <summary>null = não lida.</summary>
+        public List<FeatureShot> Tree;
+        public int? Undo;
+        public bool Dirty;
+
+        public int Faces { get { return Bodies.Sum(b => b.Faces); } }
+        public double? Volume { get { return Bodies.All(b => b.Volume.HasValue) ? (double?)Bodies.Sum(b => b.Volume.Value) : null; } }
+        public bool HasBoxes { get { return Bodies.All(b => b.Box != null); } }
+
+        /// <summary>Caixa de todos os corpos juntos, em mm; null = sem corpo ou não lida.</summary>
+        public double[] Box
+        {
+            get
+            {
+                if (Bodies.Count == 0 || !HasBoxes) return null;
+                return Enumerable.Range(0, 6).Select(i => i < 3 ? Bodies.Min(b => b.Box[i]) : Bodies.Max(b => b.Box[i])).ToArray();
+            }
+        }
+    }
+
+    internal sealed class BodyShot
+    {
+        public int Faces;
+        public bool Solid;
+        /// <summary>mm³; null = não é sólido ou não foi lido.</summary>
+        public double? Volume;
+        /// <summary>mm: xmin, ymin, zmin, xmax, ymax, zmax.</summary>
+        public double[] Box;
+    }
+
+    internal sealed class FeatureShot
+    {
+        public string Name;
+        /// <summary>Nome que aparece na árvore do usuário; lido só das que falharam.</summary>
+        public string Shown;
+        public string Label { get { return string.IsNullOrEmpty(Shown) || Shown == Name ? Name : Shown + " (" + Name + ")"; } }
+        public long Status;
+        public bool Failed { get { return Status == Se.IgFeatureFailed; } }
+    }
+}

@@ -168,6 +168,22 @@ Se o retorno tiver `.Status`, o resultado diz `igFeatureOK` ou `igFeatureFailed`
 não lança erro quando uma feature falha. Em caso de erro, a resposta já inclui a **assinatura
 real** do membro, lida do typelib.
 
+### Conferência automática
+
+Depois de cada escrita do `se_call` e do `se_new_block` em peça ou chapa, a resposta diz o que mudou **de fato** no documento
+ativo, medido antes e depois:
+
+```json
+"conferencia": "Peça8: volume igual; faces iguais; caixa igual; features 2 → 3",
+"avisos": ["Recorte 2 (ExtrudedCutout_2) entrou com FALHA na árvore. Apague antes de tentar de novo."]
+```
+
+`avisos` só aparece quando há o que olhar: feature que falhou (a nova ou uma antiga que quebrou), feature sem efeito, corpo que sumiu,
+surgiu ou deixou de ser sólido, e histórico de desfazer perdido. Uma chamada que deu erro também traz a conferência, porque o SE às vezes muda o
+modelo e lança o erro. Ela só lê e nunca desfaz nada. O que não foi lido sai como `não medido`, nunca como "sem mudança"; montagem e desenho
+ainda são assim. Custa duas leituras por escrita (cerca de 20 ms cada em peça simples, 90 ms com 50 features); se duas seguidas passarem de 1 s, as próximas
+daquela peça contam só corpos, faces e features.
+
 ## Arrays tipados e o `Interop.SolidEdge.dll`
 
 Para montar `Face[]`, `Profile[]` e `Body[]` (exigidos pelos `SAFEARRAY(IDispatch)`), o
@@ -269,6 +285,10 @@ Depois da revisão do código, com a versão nova instalada, no mesmo dia e com 
   a IA ainda errou o formato da folha num e disse ter conferido mais linhas do que leu no outro.
 - O botão abre a janela no documento certo em montagem e em desenho.
 
+Conferência automática, em 26/12/2026, com o exe compilado e ainda não instalado, em peças descartáveis: furo certo (ordenado e síncrono), corte no ar com falha,
+ressalto suprimido que quebrou o furo dele, escala 1:1 sem efeito, erro com o modelo já alterado, histórico de desfazer zerado, base apagada e chapa. Não testado: peça grande o bastante
+para a conferência resumida, corpo separado e edição dentro da montagem (os dois primeiros, só nos testes automáticos).
+
 Não testado: liberar a escrita com a pergunta na tela (só nos testes automáticos) e login vencido na janela.
 
 ## Licença
@@ -278,6 +298,7 @@ Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens ne
 
 ## Histórico
 
+- **Próxima versão** — conferência automática: `se_call` e `se_new_block` dizem o que mudou na peça ou chapa e avisam o que saiu errado.
 - **1.6.0** (25/12/2026) — botão **Conversar** na guia MCP: janela de conversa que usa o Claude Code instalado, só com as ferramentas do Solid Edge
   e com confirmação por operação. Uma conversa por documento salvo.
 - **1.5.0** (25/12/2026) — `se_call` passa a se anunciar como escrita destrutiva (um cliente que aprova leituras sozinho a deixava

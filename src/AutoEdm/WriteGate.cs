@@ -60,12 +60,16 @@ namespace SolidEdgeMcp.AutoEdm
         /// </summary>
         public static string ReadOnlyTool;
 
+        /// <summary>Chamado a cada escrita aceita, antes de ela acontecer: é onde a conferência tira a foto de antes.</summary>
+        public static Action Accepted;
+
         public static void Demand(string what)
         {
             if (ReadOnlyTool != null)
                 throw new SeToolException("RECUSADO: " + what + " pode alterar o documento, e '" + ReadOnlyTool + "' só lê. Se for isso mesmo que o usuário quer, use se_call.");
             var no = Refusal(what);
             if (no != null) throw new SeToolException(no);
+            if (Accepted != null) Accepted();
         }
 
         private static string ModeRefusal(string what)

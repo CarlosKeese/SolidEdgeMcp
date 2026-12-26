@@ -21,6 +21,12 @@ namespace SolidEdgeMcp.Com
         private static object _app;
         private static int _pid;
 
+        /// <summary>A conferência está lendo: uma leitura dela que falhe não descarta os handles do agente.</summary>
+        internal static bool KeepHandles;
+
+        /// <summary>A conexão que já existe, sem testar nem refazer; null = nenhuma.</summary>
+        internal static object Current { get { return _app; } }
+
         // ------------------------------------------------------------------ conexão
 
         public static object App()
@@ -153,7 +159,7 @@ namespace SolidEdgeMcp.Com
             }
             catch (TargetInvocationException tie)
             {
-                if (tie.InnerException != null && ComErrors.IsDisconnect(tie.InnerException)) Handles.Clear();
+                if (!KeepHandles && tie.InnerException != null && ComErrors.IsDisconnect(tie.InnerException)) Handles.Clear();
                 throw tie.InnerException ?? tie;
             }
         }

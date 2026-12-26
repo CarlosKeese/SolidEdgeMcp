@@ -46,13 +46,15 @@ namespace SolidEdgeMcp.Tools
             {
                 Name = "se_call",
                 MayWrite = true,
+                Checked = true,
                 Title = "Chamar método/propriedade",
                 Description = "Chama um método (kind=method), lê propriedade indexada (kind=get) ou grava propriedade (kind=put) num objeto. "
                     + "Pode ALTERAR ou APAGAR; para só ler um caminho, prefira se_get. Em modo somente-leitura só são liberados get e métodos que começam com Get/Is/Has/Convert/Find/Item. "
                     + "Argumentos: números, strings, true/false, \"@h5\" (handle), {\"$missing\":true} p/ [opt], {\"$nullDispatch\":true} p/ IDispatch nulo, "
                     + "{\"$array\":\"SolidEdgeGeometry.Face\",\"items\":[\"@h3\"]} p/ SAFEARRAY(IDispatch), {\"$doubleArray\":[...]}, "
                     + "{\"$out\":\"double[]\",\"size\":3} p/ [out]/[in,out] (by-ref, volta em outArgs), {\"$int\":2}/{\"$double\":1} p/ forçar tipo. "
-                    + "Se o retorno tiver .Status, o resultado informa igFeatureOK/igFeatureFailed — SE NÃO lança erro quando uma feature falha.",
+                    + "Se o retorno tiver .Status, o resultado informa igFeatureOK/igFeatureFailed — SE NÃO lança erro quando uma feature falha. "
+                    + "Quando a chamada pode alterar, 'conferencia' diz o que mudou no documento ativo (peça ou chapa) e 'avisos', o que saiu errado.",
                 InputSchema = Schema.Object("target!", Schema.Str(PathHelp),
                                             "member!", Schema.Str("Nome do método ou propriedade"),
                                             "kind", Schema.Enum("method (padrão) | get | put", "method", "get", "put"),
