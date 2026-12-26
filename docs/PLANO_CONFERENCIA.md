@@ -1,6 +1,6 @@
 # Plano: conferência automática depois de cada escrita
 
-> **Estado (2026-12-26):** fases 0, 1 (peça e chapa) e 2 (montagem) feitas no SE 226.00.11.04 e publicadas na 1.7.0. Fase 3 (ferramentas do AutoEDM) publicada na 1.8.0. Ideia vinda do [bob](https://github.com/bndrwe/bob), que devolve as medidas de cada peça a cada execução.
+> **Estado (2026-12-26):** fases 0, 1 (peça e chapa) e 2 (montagem) feitas no SE 226.00.11.04 e publicadas na 1.7.0. Fase 3 (ferramentas do AutoEDM) publicada na 1.8.0. Superfícies: prontas, não publicadas. Ideia vinda do [bob](https://github.com/bndrwe/bob), que devolve as medidas de cada peça a cada execução.
 
 ## Objetivo
 
@@ -188,6 +188,19 @@ Provada com o exe compilado e o add-in real, em documentos descartáveis; os cas
 - Custo: cerca de 20 ms por foto em peça simples; 340 ms logo depois de trocar o ambiente.
 
 Limites: vale o documento ativo, então a peça criada ou alterada em segundo plano por uma ferramenta de montagem só aparece se mudar as peças da montagem.
+
+### Superfícies (2026-12-26, depois da 1.9.0, ainda não publicado)
+
+Até a 1.9.0, das construções só se contava a quantidade. Provado com o exe compilado, em blocos descartáveis, nos dois ambientes.
+
+- **Aviso falso corrigido:** em peça síncrona, copiar uma superfície soma uma feature em `Model.Features`, e a 1.9.0 dizia "entrou na árvore sem mudar volume, faces nem caixa".
+- **Superfície alterada passava por "sem mudança"** (mudar a distância de um offset, por exemplo). Agora se comparam faces, área, caixa e se fechou em sólido, construção por construção.
+- **Achado:** `OffsetSurfaces.Add` em peça síncrona devolve `igFeatureOK` e não cria a superfície: sobra uma construção cujo `Body` dá `E_FAIL`, fora da árvore. Virou aviso.
+- **`Body` com `E_FAIL`** é também o normal de uma superfície suprimida ou já unida ao sólido. Sai como `não respondeu`, sem derrubar o resto da foto.
+- **Área:** `Face.Area`, face a face, até 300 faces somadas. A resumida não lê construções.
+- Custo: de 17 a 45 ms por foto, com até 7 faces de construção.
+
+**Não medido:** tempo com centenas de faces, malha importada, e a leitura com esboço aberto.
 
 ## Fora do escopo
 

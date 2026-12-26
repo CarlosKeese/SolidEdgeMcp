@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -77,7 +78,7 @@ namespace SolidEdgeMcp.Tools
                 Description = "Busca por regex em TODA a API do Solid Edge instalado (peça, montagem, desenho, constantes...): assinatura, descrição oficial e biblioteca de cada resultado, "
                     + "mais as notas medidas da skill sobre os membros achados ('notas'), que valem mais que a descrição. As linhas são 'Tipo.Membro(...)'. "
                     + "Ex.: 'Holes\\.AddSync', '^Occurrences\\.' (membros de um tipo), '^FeaturePropertyConstants\\.' (valores de um enum), 'igQueryCylinder'. "
-                    + "Sem assinatura que sirva, procura nas descrições, que estão em inglês.",
+                    + "Sem assinatura que sirva, procura nas descrições, que estão em inglês. Funciona também com o Solid Edge fechado.",
                 InputSchema = Schema.Object("pattern!", Schema.Str("Expressão regular (sem diferenciar maiúsculas)"),
                                             "max", Schema.Int("Máximo de linhas (padrão 80)")),
                 Handler = ApiSearch
@@ -306,10 +307,31 @@ namespace SolidEdgeMcp.Tools
             var pattern = Json.Str(a, "pattern");
             if (string.IsNullOrEmpty(pattern)) throw new SeToolException("Informe 'pattern'.");
             int max = Math.Max(1, Json.Int(a, "max", 80));
-            var path = ApiLibrary.PathFor(Se.SafeStr(Se.TryGet(Se.App(), "Version")));
+            object app;
+            try { app = Se.App(); }
+            catch (SeToolException ex) { return SearchOffline(pattern, max, ex); }
+            var path = ApiLibrary.PathFor(Se.SafeStr(Se.TryGet(app, "Version")));
             object generated = null;
             if (!ApiLibrary.IsComplete(path)) generated = ApiDump();
             return SearchResult(path, pattern, max, generated);
+        }
+
+        /// <summary>Sem Solid Edge ao alcance: a busca só lê um arquivo, e a instalação basta para achá-lo ou gerá-lo.</summary>
+        private static object SearchOffline(string pattern, int max, SeToolException notReached)
+        {
+            var dir = ApiLibrary.ProgramDir(0);
+            var exe = dir == null ? null : FileVersionInfo.GetVersionInfo(Path.Combine(dir, "Edge.exe"));
+            var path = ApiLibrary.Newest(Config.DataDir, exe == null ? 0 : exe.FileMajorPart);
+            if (path == null)
+            {
+                if (dir == null) throw notReached;
+                path = ApiLibrary.PathFor(exe.FileVersion);
+                ApiLibrary.Build(path, ApiLibrary.Files(dir));
+            }
+            var r = SearchResult(path, pattern, max, null);
+            r["semSolidEdge"] = "Nenhum Solid Edge ao alcance: a resposta vem do arquivo da API gerado em " + File.GetLastWriteTime(path).ToString("dd/MM/yyyy")
+                + ". Se o Solid Edge foi atualizado depois disso, repita com ele aberto.";
+            return r;
         }
 
         internal static Dictionary<string, object> SearchResult(string path, string pattern, int max, object generated)

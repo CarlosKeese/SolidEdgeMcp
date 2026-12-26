@@ -68,6 +68,26 @@ namespace SolidEdgeMcp.Tests
         }
 
         [Fact]
+        public void Sem_Solid_Edge_vale_o_completo_mais_novo_da_versao_instalada()
+        {
+            Func<string, string, int, string> make = (v, first, day) =>
+            { var p = Path.Combine(_dir, "SE_API_dump_" + v + ".txt"); File.WriteAllText(p, first + "\r\n"); File.SetLastWriteTimeUtc(p, new DateTime(2026, 12, day)); return p; };
+            Assert.Null(ApiLibrary.Newest(Path.Combine(_dir, "nao-existe"), 226)); Assert.Null(ApiLibrary.Newest(_dir, 226));
+            make("226.00.01.04", ApiLibrary.Complete, 1); var good = make("226.00.11.04", ApiLibrary.Complete, 2);
+            make("226.00.12.00", ApiLibrary.Partial, 3); var other = make("227.00.00.10", ApiLibrary.Complete, 4);
+            Assert.Equal(good, ApiLibrary.Newest(_dir, 226)); Assert.Equal(other, ApiLibrary.Newest(_dir, 0)); Assert.Null(ApiLibrary.Newest(_dir, 22));
+        }
+
+        [Fact]
+        public void Erro_descrito_nao_volta_no_lugar_do_proximo_erro_COM()
+        {
+            var old = new SeToolException("ANTIGA");
+            Assert.Equal("ANTIGA", ComErrors.Describe(old)); ComErrors.HResult(old);
+            var next = Record.Exception(() => System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(unchecked((int)0x800401E3)));
+            Assert.IsNotType<SeToolException>(next); Assert.StartsWith("MK_E_UNAVAILABLE", ComErrors.Describe(next));
+        }
+
+        [Fact]
         public void Sem_a_pasta_do_SE_o_objeto_vivo_troca_o_arquivo_antigo_por_um_parcial()
         {
             File.WriteAllText(File1, "##### LIB SolidEdgePart {8a7efa42-f000-11d1-bdfc-080036b4d502} — dump 2026-12-21 21:59\r\n  X.method Y() -> void\r\n");

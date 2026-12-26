@@ -41,6 +41,25 @@ namespace SolidEdgeMcp.Tests
         public FakeList<FakeFeature> Features { get; } = new FakeList<FakeFeature>();
     }
 
+    public class FakeFace { public double Area { get; set; } }
+
+    /// <summary>ConstructionModel: superfície ou corpo de construção.</summary>
+    public class FakeConstruction
+    {
+        public FakeSheet Sheet = new FakeSheet(); public bool Used;
+        public FakeSheet Body { get { if (Used) throw new COMException("consumida", unchecked((int)0x80004005)); return Sheet; } }
+    }
+
+    public class FakeSheet
+    {
+        public FakeList<FakeFace> All = new FakeList<FakeFace>(); public double Z; public int Asked;
+        public bool IsSolid { get; set; }
+        public FakeSheet() { Add(1e-4, 3); }
+        public void Add(double m2, int n = 1) { for (int i = 0; i < n; i++) All.All.Add(new FakeFace { Area = m2 }); }
+        public FakeList<FakeFace> Faces(int query) { Assert.Equal(1, query); Asked++; return All; }
+        public void GetExactRange(ref double[] a, ref double[] b) { a = new[] { 0, 0, Z }; b = new[] { 0.01, 0.01, Z }; }
+    }
+
     public class FakeDoc
     {
         public string Name { get; set; } = "Peça2";
@@ -50,7 +69,7 @@ namespace SolidEdgeMcp.Tests
         public int Undo = 3, Reads;
         public int UndoTransactionCount() { return Undo; }
         public FakeList<FakeModel> Models { get { Reads++; return _models; } }
-        public FakeList<int> Constructions { get; } = new FakeList<int>();
+        public FakeList<FakeConstruction> Constructions { get; } = new FakeList<FakeConstruction>();
         public FakeList<FakeFeature> DesignEdgebarFeatures { get; } = new FakeList<FakeFeature>();
         private readonly FakeList<FakeModel> _models = new FakeList<FakeModel>();
 
@@ -213,6 +232,75 @@ namespace SolidEdgeMcp.Tests
             _doc.Undo = 3; Assert.Empty(Around(() => { _doc.Undo = 0; _doc.Dirty = false; }).Warnings); // salvou
         }
 
+        // ---------------------------------------------------------------- superfícies e corpos de construção
+
+        private const string SameSolid = "Peça2: volume igual; faces iguais; caixa igual; features iguais; ";
+        private FakeConstruction Surface() { var c = new FakeConstruction(); _doc.Constructions.All.Add(c); return c; }
+
+        [Fact]
+        public void Superficie_nova_diz_faces_e_area()
+        {
+            var r = Around(() => Surface());
+            Assert.Equal(SameSolid + "construções 0 → 1 (faces 0 → 3; área 0 → 300 mm², +300)", r.Line); Assert.Empty(r.Warnings);
+        }
+
+        [Fact]
+        public void Superficie_alterada_nunca_passa_por_sem_mudanca()
+        {
+            var s = Surface().Sheet;
+            Assert.Equal("Peça2: sem mudança no sólido, nas construções nem na árvore", Around(() => { }).Line);
+            Assert.Equal(SameSolid + "construções mudaram (área 300 → 250 mm², −50)", Around(() => s.All.All[0].Area = 5e-5).Line);
+            Assert.Equal(SameSolid + "construções mudaram (faces 3 → 4; área 250 → 350 mm², +100)", Around(() => s.Add(1e-4)).Line);
+            Assert.Equal(SameSolid + "construções mudaram (forma, posição ou ordem)", Around(() => s.Z = 0.005).Line);
+            Assert.Equal(SameSolid + "construções mudaram (fechadas em sólido 0 → 1)", Around(() => s.IsSolid = true).Line);
+        }
+
+        [Fact]
+        public void Uma_que_cresce_e_outra_que_encolhe_igual_ainda_e_mudanca()
+        {
+            var a = Surface().Sheet; var b = Surface().Sheet;
+            Assert.Contains("construções mudaram", Around(() => { a.All.All[0].Area += 1e-5; b.All.All[0].Area -= 1e-5; }).Line);
+        }
+
+        [Fact]
+        public void Construcao_que_nao_responde_e_dita_e_nao_derruba_a_foto()
+        {
+            var c = Surface(); Surface();
+            Assert.Equal(SameSolid + "construções mudaram (faces 6 → 3; área 600 → 300 mm², −300; 1 não respondeu)", Around(() => c.Used = true).Line);
+            Assert.Equal(SameSolid + "construções sem mudança no que se leu (1 não respondeu)", Around(() => { }).Line);
+        }
+
+        [Fact]
+        public void Construcao_que_ja_entra_sem_corpo_avisa()
+        {
+            var r = Around(() => Surface().Used = true);
+            Assert.Equal(SameSolid + "construções 0 → 1 (1 não respondeu)", r.Line); Assert.StartsWith("Entrou uma construção sem corpo", Assert.Single(r.Warnings));
+            Assert.Empty(Around(() => Surface()).Warnings);
+        }
+
+        [Fact]
+        public void Malha_de_muitas_faces_nao_tem_a_area_lida()
+        {
+            Surface().Sheet.Add(1e-6, ChangeCheck.AreaFacesMax);
+            Assert.Equal(SameSolid + "construções sem mudança no que se leu (área não medida)", Around(() => { }).Line);
+            Assert.Contains("faces 303 → 306; área não medida", Around(() => Surface()).Line);
+        }
+
+        [Fact]
+        public void Feature_que_so_muda_superficie_nao_e_sem_efeito()
+        {
+            var s = Surface().Sheet;
+            Assert.Empty(Around(() => { _doc.Add("Estender 1"); s.Add(1e-4); }).Warnings);
+            Assert.Contains("sem mudar volume", Assert.Single(Around(() => _doc.Add("Estender 2")).Warnings));
+        }
+
+        [Fact]
+        public void Documento_so_com_superficie_conta_as_construcoes()
+        {
+            var d = new FakeDoc { Name = "Peça5" }; d.Models.All.Clear(); d.Constructions.All.Add(new FakeConstruction());
+            Assert.Equal("documento ativo agora é Peça5: sem corpo, 1 construção", Around(() => _app.Open(d)).Line);
+        }
+
         // ---------------------------------------------------------------- o que não dá para medir
 
         [Fact]
@@ -288,7 +376,7 @@ namespace SolidEdgeMcp.Tests
             Assert.Contains("sem mudança", Around(() => { }).Line);
             ChangeCheck.SlowMs = -1; Around(() => { }); ChangeCheck.SlowMs = 60000;
             var r = Around(_doc.Hole);
-            Assert.Equal("Peça2: conferência resumida (peça lenta de medir): faces 6 → 7; features 1 → 2; volume e falhas não medidos", r.Line);
+            Assert.Equal("Peça2: conferência resumida (peça lenta de medir): faces 6 → 7; features 1 → 2; volume, construções e falhas não medidos", r.Line);
             Assert.DoesNotContain("sem mudança", Around(() => { }).Line);
         }
 

@@ -34,7 +34,7 @@ namespace SolidEdgeMcp.Com
                 ex = ex.InnerException;
 
             var com = ex as COMException;
-            uint hr = (uint)(com != null ? com.ErrorCode : Marshal.GetHRForException(ex));
+            uint hr = Code(ex);
             string[] info;
             if (Known.TryGetValue(hr, out info))
                 return info[0] + " (0x" + hr.ToString("X8") + "): " + info[1] + " | mensagem: " + ex.Message;
@@ -46,9 +46,14 @@ namespace SolidEdgeMcp.Com
         public static uint HResult(Exception ex)
         {
             while ((ex is TargetInvocationException) && ex.InnerException != null) ex = ex.InnerException;
-            var com = ex as COMException;
-            return (uint)(com != null ? com.ErrorCode : Marshal.GetHRForException(ex));
+            return Code(ex);
         }
+
+        /// <summary>
+        /// Nunca Marshal.GetHRForException: ele deixa a exceção guardada na thread (IErrorInfo), e o próximo erro COM sem
+        /// descrição própria volta como ela, com a mensagem antiga no lugar da causa real.
+        /// </summary>
+        private static uint Code(Exception ex) { return unchecked((uint)ex.HResult); }
 
         public static bool IsDisconnect(Exception ex)
         {

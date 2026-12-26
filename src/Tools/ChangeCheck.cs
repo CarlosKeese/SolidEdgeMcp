@@ -26,6 +26,8 @@ namespace SolidEdgeMcp.Tools
         /// <summary>Quanto a foto de depois espera pelo documento ativo. Medido (SE 226.00.11.04): volta entre 0,8 e 1,3 s depois de criar um eletrodo pequeno.</summary>
         internal static int DocumentWaitMs = 5000;
         private const int DocumentPollMs = 100;
+        /// <summary>A área se lê face a face. Uma malha importada como construção pode ter milhares.</summary>
+        internal const int AreaFacesMax = 300;
         private static readonly Dictionary<string, int> Slow = new Dictionary<string, int>();
 
         /// <summary>Peças de montagem que o pedido pode mover, dito pela ferramenta antes de alterar; null = não se sabe.</summary>
@@ -121,7 +123,7 @@ namespace SolidEdgeMcp.Tools
             var tree = Optional(() => Se.Get(doc, "DesignEdgebarFeatures"));
             if (s.Light) return;
 
-            s.Constructions = Count(Se.Get(doc, "Constructions"));
+            s.Constructions = ReadConstructions(Se.Get(doc, "Constructions"));
             if (tree != null) s.Tree = ReadTree(tree);
             var undo = Optional(() => Se.Call(doc, "UndoTransactionCount"));
             if (undo != null) s.Undo = Se.ToInt(undo, 0);
@@ -154,6 +156,35 @@ namespace SolidEdgeMcp.Tools
             if (b.Solid) b.Volume = Convert.ToDouble(Se.Get(body, "Volume"), CultureInfo.InvariantCulture) * 1e9;
             string route;
             b.Box = Se.RangeMm(body, true, out route);
+            return b;
+        }
+
+        /// <summary>Superfícies e corpos de construção (ConstructionModel). Um que não responde fica como não lido: não derruba a foto.</summary>
+        private static List<BodyShot> ReadConstructions(object constructions)
+        {
+            var list = new List<BodyShot>();
+            int left = AreaFacesMax;
+            for (int i = 1, n = Count(constructions); i <= n; i++)
+            {
+                int at = i;
+                // Medido na skill: depois de unidas ao sólido, elas continuam na coleção e Body dá E_FAIL.
+                list.Add(Optional(() => ReadConstruction(Se.Get(Se.Member(constructions, "Item", at), "Body"), ref left)) as BodyShot
+                    ?? new BodyShot { Unread = true });
+            }
+            return list;
+        }
+
+        private static BodyShot ReadConstruction(object body, ref int left)
+        {
+            if (body == null) return null;
+            var faces = Se.Member(body, "Faces", 1);
+            string route;
+            var b = new BodyShot { Faces = Count(faces), Solid = Convert.ToBoolean(Se.Get(body, "IsSolid"), CultureInfo.InvariantCulture), Box = Se.RangeMm(body, true, out route) };
+            if (b.Faces > left) return b;
+            left -= b.Faces;
+            double area = 0;
+            for (int i = 1; i <= b.Faces; i++) area += Convert.ToDouble(Se.Get(Se.Member(faces, "Item", i), "Area"), CultureInfo.InvariantCulture);
+            b.Area = area * 1e6;
             return b;
         }
 
@@ -238,7 +269,7 @@ namespace SolidEdgeMcp.Tools
             if (a.Faces != b.Faces) parts.Add("faces " + a.Faces + " → " + b.Faces);
             if (a.Features != b.Features) parts.Add("features " + a.Features + " → " + b.Features);
             r.Line = b.Name + ": conferência resumida (peça lenta de medir): "
-                   + (parts.Count == 0 ? "mesma quantidade de corpos, faces e features" : string.Join("; ", parts)) + "; volume e falhas não medidos";
+                   + (parts.Count == 0 ? "mesma quantidade de corpos, faces e features" : string.Join("; ", parts)) + "; volume, construções e falhas não medidos";
         }
 
         private static void CompareFull(Snapshot a, Snapshot b, CheckResult r)
@@ -249,9 +280,13 @@ namespace SolidEdgeMcp.Tools
             bool sameBox = a.HasBoxes && b.HasBoxes && SameBoxes(a, b);
             bool sameSolid = measured && sameVolume && sameBox && a.Faces == b.Faces && a.Bodies.Count == b.Bodies.Count;
             bool treeRead = a.Tree != null && b.Tree != null;
-            bool sameTree = treeRead && a.Features == b.Features && a.Constructions == b.Constructions && SameTree(a.Tree, b.Tree);
+            bool sameTree = treeRead && a.Features == b.Features && SameTree(a.Tree, b.Tree);
 
-            if (sameSolid && sameTree) r.Line = b.Name + ": sem mudança no sólido nem na árvore";
+            bool newSurfaces;
+            var surfaces = Constructions(a.Constructions, b.Constructions, out newSurfaces);
+
+            if (sameSolid && sameTree && surfaces == null)
+                r.Line = b.Name + ": sem mudança no sólido" + (b.Constructions.Count > 0 ? ", nas construções" : "") + " nem na árvore";
             else
             {
                 var parts = new List<string>();
@@ -262,15 +297,49 @@ namespace SolidEdgeMcp.Tools
                 parts.Add(!a.HasBoxes || !b.HasBoxes ? "caixa não medida" : sameBox ? "caixa igual" : BoxChange(a, b));
                 parts.Add(a.Features == b.Features ? "features iguais" : "features " + a.Features + " → " + b.Features);
                 if (a.Bodies.Count != b.Bodies.Count) parts.Add("corpos " + a.Bodies.Count + " → " + b.Bodies.Count);
-                if (a.Constructions != b.Constructions) parts.Add("construções " + a.Constructions + " → " + b.Constructions);
+                if (surfaces != null) parts.Add(surfaces);
                 if (!treeRead) parts.Add("árvore não medida");
                 else if (a.Tree.Count == b.Tree.Count) { if (!SameTree(a.Tree, b.Tree)) parts.Add("na árvore mudou nome, ordem ou situação de item"); }
                 else if (b.Tree.Count - a.Tree.Count != b.Features - a.Features) parts.Add("itens na árvore " + a.Tree.Count + " → " + b.Tree.Count);
                 r.Line = b.Name + ": " + string.Join("; ", parts);
             }
 
-            if (treeRead) TreeWarnings(a, b, sameSolid, r);
+            if (treeRead) TreeWarnings(a, b, sameSolid && !newSurfaces, r);
+            // Medido (SE 226.00.11.04): OffsetSurfaces.Add em peça síncrona devolve igFeatureOK e só deixa isto.
+            if (b.Constructions.Count > a.Constructions.Count && b.Constructions.Count(x => x.Unread) > a.Constructions.Count(x => x.Unread))
+                r.Warnings.Add("Entrou uma construção sem corpo que se leia: a superfície pode não ter sido criada, mesmo com status OK.");
             if (a.Bodies.Count == b.Bodies.Count && b.Bodies.Count(x => x.Solid) < a.Bodies.Count(x => x.Solid)) r.Warnings.Add("O corpo deixou de ser sólido.");
+        }
+
+        /// <summary>null = todas lidas e iguais. changed: mudou de fato, e não só "não deu para ler".</summary>
+        private static string Constructions(List<BodyShot> a, List<BodyShot> b, out bool changed)
+        {
+            int blind = Math.Max(a.Count(x => x.Unread), b.Count(x => x.Unread));
+            bool noArea = a.Concat(b).Any(x => !x.Unread && !x.Area.HasValue);
+            changed = a.Count != b.Count || a.Where((x, i) => !SameConstruction(x, b[i])).Any();
+            if (!changed && blind == 0 && !noArea) return null;
+
+            var parts = new List<string>();
+            int fa = a.Sum(x => x.Faces), fb = b.Sum(x => x.Faces), sa = a.Count(x => x.Solid), sb = b.Count(x => x.Solid);
+            if (changed)
+            {
+                if (fa != fb) parts.Add("faces " + fa + " → " + fb);
+                double aa = a.Sum(x => x.Area ?? 0), ab = b.Sum(x => x.Area ?? 0);
+                if (!noArea && !SameVolume(aa, ab)) parts.Add("área " + Num(aa) + " → " + Num(ab) + " mm², " + Delta(ab - aa));
+                if (sa != sb) parts.Add("fechadas em sólido " + sa + " → " + sb);
+                if (parts.Count == 0 && a.Count == b.Count) parts.Add("forma, posição ou ordem");
+            }
+            if (noArea) parts.Add("área não medida");
+            if (blind > 0) parts.Add(blind + (blind == 1 ? " não respondeu" : " não responderam"));
+            var head = a.Count != b.Count ? "construções " + a.Count + " → " + b.Count : changed ? "construções mudaram" : "construções sem mudança no que se leu";
+            return parts.Count == 0 ? head : head + " (" + string.Join("; ", parts) + ")";
+        }
+
+        private static bool SameConstruction(BodyShot x, BodyShot y)
+        {
+            if (x.Unread || y.Unread) return x.Unread == y.Unread;
+            return x.Faces == y.Faces && x.Solid == y.Solid && SameBox(x.Box, y.Box)
+                && (!x.Area.HasValue || !y.Area.HasValue || SameVolume(x.Area.Value, y.Area.Value));
         }
 
         private static void TreeWarnings(Snapshot a, Snapshot b, bool sameSolid, CheckResult r)
@@ -297,9 +366,11 @@ namespace SolidEdgeMcp.Tools
         private static string Describe(Snapshot s)
         {
             if (s.Assembly != null) return AssemblyCheck.Describe(s.Assembly);
-            if (s.Bodies.Count == 0) return "sem corpo";
+            int c = s.Constructions.Count;
+            var extra = c == 0 ? "" : ", " + c + (c == 1 ? " construção" : " construções");
+            if (s.Bodies.Count == 0) return "sem corpo" + extra;
             var t = (s.Bodies.Count > 1 ? s.Bodies.Count + " corpos, " : "") + s.Faces + (s.Faces == 1 ? " face" : " faces");
-            return s.Light ? t + " (conferência resumida)" : t + ", " + (s.Volume.HasValue ? Num(s.Volume.Value) + " mm³" : "volume não medido");
+            return s.Light ? t + " (conferência resumida)" : t + ", " + (s.Volume.HasValue ? Num(s.Volume.Value) + " mm³" : "volume não medido") + extra;
         }
 
         /// <summary>Ruído medido entre duas leituras: até 4e-15 relativo.</summary>
@@ -388,7 +459,8 @@ namespace SolidEdgeMcp.Tools
         public List<BodyShot> Bodies = new List<BodyShot>();
         /// <summary>Features dos corpos (Model.Features). A árvore conta também os planos de referência.</summary>
         public int Features;
-        public int Constructions;
+        /// <summary>Superfícies e corpos de construção; vazia também na resumida, que não os lê.</summary>
+        public List<BodyShot> Constructions = new List<BodyShot>();
         /// <summary>null = não lida.</summary>
         public List<FeatureShot> Tree;
         public int? Undo;
@@ -413,6 +485,10 @@ namespace SolidEdgeMcp.Tools
     {
         public int Faces;
         public bool Solid;
+        /// <summary>Só em construção: o corpo não respondeu.</summary>
+        public bool Unread;
+        /// <summary>mm²; só em construção. null = não lida.</summary>
+        public double? Area;
         /// <summary>mm³; null = não é sólido ou não foi lido.</summary>
         public double? Volume;
         /// <summary>mm: xmin, ymin, zmin, xmax, ymax, zmax.</summary>

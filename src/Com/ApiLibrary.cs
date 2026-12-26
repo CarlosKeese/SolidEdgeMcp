@@ -39,6 +39,17 @@ namespace SolidEdgeMcp.Com
         public static bool IsComplete(string path) { return FirstLine(path).StartsWith(Complete, StringComparison.Ordinal); }
         public static bool IsCurrentFormat(string path) { return FirstLine(path).StartsWith(Format, StringComparison.Ordinal); }
 
+        /// <summary>
+        /// O arquivo a usar sem um Solid Edge que diga a versão: o completo mais novo da versão principal instalada (major; 0 = não
+        /// se sabe). O Edge.exe não serve para o nome exato: nele a versão é 226.00.01.004 e a do programa aberto, 226.00.11.04.
+        /// </summary>
+        public static string Newest(string dataDir, int major)
+        {
+            if (!Directory.Exists(dataDir)) return null;
+            return Directory.GetFiles(dataDir, "SE_API_dump_" + (major > 0 ? major + "." : "") + "*.txt")
+                .Where(IsComplete).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+        }
+
         private static string FirstLine(string path)
         {
             try { return File.Exists(path) ? File.ReadLines(path).FirstOrDefault() ?? "" : ""; }
