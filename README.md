@@ -327,7 +327,8 @@ Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens ne
 
 ## Histórico
 
-- **Próxima versão** — a conferência espera até 5 s pelo documento ativo (eram 2 s).
+- **1.9.0** (26/12/2026) — `se_api_search` procura em toda a API do Solid Edge instalado, e não só no que o documento aberto alcança; cada resultado traz a
+  descrição oficial e as notas medidas das skills. A conferência espera até 5 s pelo documento ativo (eram 2 s).
 - **1.8.0** (26/12/2026) — a conferência automática cobre também as ferramentas do AutoEDM que escrevem (eletrodos, porta-molde, O'ring e as demais), num bloco
   à parte e sem mudar o add-in. Ela espera até 2 s pelo documento ativo, então criar eletrodo e fechar documento também são medidos. Skills de 26/12/2026.
 - **1.7.0** (26/12/2026) — conferência automática: depois de cada escrita em peça, chapa ou montagem, a resposta diz o que mudou de fato e avisa o que saiu
