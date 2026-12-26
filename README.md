@@ -298,7 +298,7 @@ Depois da revisão do código, com a versão nova instalada, no mesmo dia e com 
   a IA ainda errou o formato da folha num e disse ter conferido mais linhas do que leu no outro.
 - O botão abre a janela no documento certo em montagem e em desenho.
 
-Conferência automática, em 26/12/2026, com o exe compilado, em peças descartáveis: furo certo (ordenado e síncrono), corte no ar com falha,
+Conferência automática, em 26/12/2026, com o exe compilado (e, no furo certo e no corte com falha, também pelo conector instalado), em peças descartáveis: furo certo (ordenado e síncrono), corte no ar com falha,
 ressalto suprimido que quebrou o furo dele, escala 1:1 sem efeito, erro com o modelo já alterado, histórico de desfazer zerado, base apagada e chapa. Não testado: peça grande o bastante
 para a conferência resumida, corpo separado e edição dentro da montagem (os dois primeiros, só nos testes automáticos).
 
@@ -317,7 +317,8 @@ Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens ne
 
 ## Histórico
 
-- **Próxima versão** — conferência automática: as ferramentas que alteram peça, chapa ou montagem dizem o que mudou e avisam o que saiu errado.
+- **1.7.0** (não publicada) — conferência automática: depois de cada escrita em peça, chapa ou montagem, a resposta diz o que mudou de fato e avisa o que saiu
+  errado (feature com falha, corpo que sumiu, peça sobredefinida, relação que não governa). As ferramentas do AutoEDM ainda não são conferidas.
 - **1.6.0** (25/12/2026) — botão **Conversar** na guia MCP: janela de conversa que usa o Claude Code instalado, só com as ferramentas do Solid Edge
   e com confirmação por operação. Uma conversa por documento salvo.
 - **1.5.0** (25/12/2026) — `se_call` passa a se anunciar como escrita destrutiva (um cliente que aprova leituras sozinho a deixava
