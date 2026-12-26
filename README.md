@@ -302,7 +302,7 @@ Conferência automática, em 26/12/2026, com o exe compilado (e, no furo certo e
 ressalto suprimido que quebrou o furo dele, escala 1:1 sem efeito, erro com o modelo já alterado, histórico de desfazer zerado, base apagada e chapa. Não testado: peça grande o bastante
 para a conferência resumida, corpo separado e edição dentro da montagem (os dois primeiros, só nos testes automáticos).
 
-Conferência em montagem, na mesma data, com o exe compilado e ainda não instalado, em montagens descartáveis de um bloco repetido: mover e girar por `se_call`,
+Conferência em montagem, na mesma data, com o exe compilado (e, no encosto e na peça sobredefinida, também pela 1.7.0 instalada), em montagens descartáveis de um bloco repetido: mover e girar por `se_call`,
 encosto que arrasta a peça ligada, conflito, peça sobredefinida, relação entre fixas, inserir, soltar, apagar a base e erro sem mudança. Com 250 peças e 250
 fixações, cerca de 1 s por leitura, e depois a resumida. Em cópias de dois moldes reais: um com 19 peças e 45 relações (avançar a extração, conflito, suprimir e apagar
 relação, apagar placa; 125 ms por leitura) e um com 63 peças fixas (soltar todas; 260 ms). Um deles também como submontagem de outra montagem, e uma peça trocada por
@@ -317,7 +317,7 @@ Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens ne
 
 ## Histórico
 
-- **1.7.0** (não publicada) — conferência automática: depois de cada escrita em peça, chapa ou montagem, a resposta diz o que mudou de fato e avisa o que saiu
+- **1.7.0** (26/12/2026) — conferência automática: depois de cada escrita em peça, chapa ou montagem, a resposta diz o que mudou de fato e avisa o que saiu
   errado (feature com falha, corpo que sumiu, peça sobredefinida, relação que não governa). As ferramentas do AutoEDM ainda não são conferidas.
 - **1.6.0** (25/12/2026) — botão **Conversar** na guia MCP: janela de conversa que usa o Claude Code instalado, só com as ferramentas do Solid Edge
   e com confirmação por operação. Uma conversa por documento salvo.
