@@ -197,7 +197,7 @@ andou aparece só na linha. Vale o primeiro nível: o que muda dentro de uma pe�
 submontagem não é medido, e a linha diz isso quando não vê mudança. Custa cerca de 2 ms por peça e por relação, em cada
 leitura; acima de 500, somadas, ela conta só as quantidades e diz `conferência resumida`.
 
-As ferramentas do AutoEDM que escrevem são conferidas do mesmo jeito (depois da 1.7.0), sem mudar nada no add-in: quem mede é este servidor, no Solid Edge que hospeda
+As ferramentas do AutoEDM que escrevem são conferidas do mesmo jeito (desde a 1.8.0), sem mudar nada no add-in: quem mede é este servidor, no Solid Edge que hospeda
 a ponte. O texto do add-in vai intacto e a conferência sai num bloco de texto à parte, `Conferência: …` e um `Aviso: …` por linha. Ela aparece também quando o
 add-in recusa ou a conexão cai no meio, para se saber se algo mudou.
 
@@ -326,6 +326,8 @@ Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens ne
 
 ## Histórico
 
+- **1.8.0** (não publicada) — a conferência automática cobre também as ferramentas do AutoEDM que escrevem (eletrodos, porta-molde, O'ring e as demais), num bloco
+  à parte e sem mudar o add-in. Ela espera até 2 s pelo documento ativo, então criar eletrodo e fechar documento também são medidos. Skills de 26/12/2026.
 - **1.7.0** (26/12/2026) — conferência automática: depois de cada escrita em peça, chapa ou montagem, a resposta diz o que mudou de fato e avisa o que saiu
   errado (feature com falha, corpo que sumiu, peça sobredefinida, relação que não governa). As ferramentas do AutoEDM ainda não são conferidas.
 - **1.6.0** (25/12/2026) — botão **Conversar** na guia MCP: janela de conversa que usa o Claude Code instalado, só com as ferramentas do Solid Edge
