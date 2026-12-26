@@ -1,6 +1,6 @@
 # Plano: conferência automática depois de cada escrita
 
-> **Estado (2026-12-26):** fases 0, 1 (peça e chapa) e 2 (montagem) feitas no SE 226.00.11.04; saem na 1.7.0, ainda não publicada. Próxima: fase 3, ferramentas do AutoEDM. Ideia vinda do [bob](https://github.com/bndrwe/bob), que devolve as medidas de cada peça a cada execução.
+> **Estado (2026-12-26):** fases 0, 1 (peça e chapa) e 2 (montagem) feitas no SE 226.00.11.04; publicadas na 1.7.0. Próxima: fase 3, ferramentas do AutoEDM. Ideia vinda do [bob](https://github.com/bndrwe/bob), que devolve as medidas de cada peça a cada execução.
 
 ## Objetivo
 
