@@ -67,7 +67,14 @@ namespace SolidEdgeMcp.Tests
     public class FakeApp
     {
         public FakeList<FakeDoc> Documents { get; } = new FakeList<FakeDoc>();
-        public FakeDoc ActiveDocument { get; set; }
+        /// <summary>Quantas leituras de ActiveDocument ainda falham, como logo depois de fechar um documento.</summary>
+        public int Misses, Asked;
+        private FakeDoc _active;
+        public FakeDoc ActiveDocument
+        {
+            get { Asked++; if (Misses-- > 0) throw new COMException("falhou", unchecked((int)0x80004005)); return _active; }
+            set { _active = value; }
+        }
         public FakeApp(FakeDoc d) { Open(d); }
         public void Open(FakeDoc d) { if (d != null) Documents.All.Add(d); ActiveDocument = d; }
     }
@@ -238,6 +245,31 @@ namespace SolidEdgeMcp.Tests
             Assert.Equal("Peça2: não medido: Solid Edge ocupado ou com um diálogo aberto", Around(() => { }).Line);
             ChangeCheck.App = () => null;
             Assert.StartsWith("não medido: sem conexão", Around(() => { }).Line);
+        }
+
+        [Fact]
+        public void Foto_de_depois_espera_o_documento_ativo_voltar()
+        {
+            ChangeCheck.SlowMs = 150; // a espera passa disto e não pode contar como peça lenta
+            for (int i = 0; i < 3; i++)
+            {
+                var r = Around(() => { _doc.Hole(); _app.Misses = 3; });
+                Assert.StartsWith("Peça2: volume", r.Line); Assert.Contains("features " + (i + 1) + " → " + (i + 2), r.Line);
+            }
+        }
+
+        [Fact]
+        public void Documento_que_nao_volta_sai_como_nao_medido_e_a_foto_de_antes_nao_espera()
+        {
+            int wait = ChangeCheck.DocumentWaitMs;
+            try
+            {
+                ChangeCheck.DocumentWaitMs = 250;
+                Assert.Equal("não medido: o Solid Edge não informou o documento ativo", Around(() => _app.Misses = 1000).Line);
+                _app.Misses = 1000; _app.Asked = 0;
+                new ChangeCheck().Before(); Assert.Equal(1, _app.Asked);
+            }
+            finally { ChangeCheck.DocumentWaitMs = wait; }
         }
 
         [Fact]

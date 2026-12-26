@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using SolidEdgeMcp.Com;
 
 namespace SolidEdgeMcp.Tools
@@ -22,6 +23,9 @@ namespace SolidEdgeMcp.Tools
         internal static int SlowMs = 1000;
         /// <summary>Com um diálogo aberto no SE, cada leitura esperaria o filtro inteiro (60 s).</summary>
         private const int BusyMs = 5000;
+        /// <summary>Quanto a foto de depois espera pelo documento ativo. Medido (SE 226.00.11.04): volta em cerca de 0,8 s depois de criar um eletrodo.</summary>
+        internal static int DocumentWaitMs = 2000;
+        private const int DocumentPollMs = 100;
         private static readonly Dictionary<string, int> Slow = new Dictionary<string, int>();
 
         /// <summary>Peças de montagem que o pedido pode mover, dito pela ferramenta antes de alterar; null = não se sabe.</summary>
@@ -54,21 +58,21 @@ namespace SolidEdgeMcp.Tools
         internal static void ForgetSlow() { Slow.Clear(); }
 
         /// <summary>Foto de antes. Só a primeira vale.</summary>
-        public void Before() { if (_before == null) _before = Take(); }
+        public void Before() { if (_before == null) _before = Take(0); }
 
         /// <summary>Foto de depois, comparada com a de antes. null = a ferramenta não chegou a pedir escrita.</summary>
         public CheckResult After(bool undoing)
         {
             if (_before == null) return null;
-            var after = Take();
-            Log.Info("conferência: fotos em " + _before.Ms + " e " + after.Ms + " ms");
+            var after = Take(DocumentWaitMs);
+            Log.Info("conferência: fotos em " + _before.Ms + " e " + after.Ms + " ms" + (after.WaitedMs > 0 ? ", mais " + after.WaitedMs + " ms à espera do documento ativo" : ""));
             try { return Compare(_before, after, undoing, Movers); }
             catch (Exception ex) { Log.Error("conferência: " + ex); return new CheckResult { Line = "não medido: " + ex.Message }; }
         }
 
         // ------------------------------------------------------------------ foto
 
-        private Snapshot Take()
+        private Snapshot Take(int documentWaitMs)
         {
             var s = new Snapshot();
             var sw = Stopwatch.StartNew();
@@ -77,22 +81,22 @@ namespace SolidEdgeMcp.Tools
             {
                 OleMessageFilter.TimeoutMs = Math.Min(timeout, BusyMs);
                 Se.KeepHandles = true;
-                Read(_app(), s);
+                Read(_app(), s, documentWaitMs);
             }
             catch (Exception ex) { s.Reason = Why(ex); }
             finally { Se.KeepHandles = false; OleMessageFilter.TimeoutMs = timeout; }
-            s.Ms = sw.ElapsedMilliseconds;
+            s.Ms = sw.ElapsedMilliseconds - s.WaitedMs; // a espera não faz a peça ser lenta de medir
             if (s.Key != null && !s.Light) Slow[s.Key] = s.Ms > SlowMs ? SlowPhotos(s.Key) + 1 : 0;
             return s;
         }
 
         private static int SlowPhotos(string key) { int n; return Slow.TryGetValue(key, out n) ? n : 0; }
 
-        private static void Read(object app, Snapshot s)
+        private static void Read(object app, Snapshot s, int documentWaitMs)
         {
             if (app == null) { s.Reason = "sem conexão com o Solid Edge"; return; }
             if (Count(Se.Get(app, "Documents")) == 0) { s.NoDocument = true; s.Reason = "nenhum documento aberto"; return; }
-            var doc = Optional(() => Se.Get(app, "ActiveDocument")); // logo depois de um Close, E_FAIL
+            var doc = ActiveDocument(app, s, documentWaitMs);
             if (doc == null) { s.Reason = "o Solid Edge não informou o documento ativo"; return; }
             s.Name = Se.SafeStr(Se.Get(doc, "Name")) ?? "(sem nome)";
             s.Key = Se.SafeStr(Optional(() => Se.Get(doc, "FullName"))) ?? s.Name;
@@ -122,6 +126,24 @@ namespace SolidEdgeMcp.Tools
             var undo = Optional(() => Se.Call(doc, "UndoTransactionCount"));
             if (undo != null) s.Undo = Se.ToInt(undo, 0);
             s.Dirty = Convert.ToBoolean(Optional(() => Se.Get(doc, "Dirty")) ?? false, CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>Logo depois de fechar um documento (é o que o AutoEDM faz ao criar um eletrodo), E_FAIL por um instante.</summary>
+        private static object ActiveDocument(object app, Snapshot s, int waitMs)
+        {
+            var doc = Optional(() => Se.Get(app, "ActiveDocument"));
+            if (doc != null || waitMs <= 0) return doc;
+            var sw = Stopwatch.StartNew();
+            try
+            {
+                while (doc == null && sw.ElapsedMilliseconds < waitMs)
+                {
+                    Thread.Sleep(DocumentPollMs);
+                    doc = Optional(() => Se.Get(app, "ActiveDocument"));
+                }
+                return doc;
+            }
+            finally { s.WaitedMs = sw.ElapsedMilliseconds; }
         }
 
         private static BodyShot ReadBody(object body, bool light)
@@ -359,6 +381,8 @@ namespace SolidEdgeMcp.Tools
         /// <summary>Resumida: só quantidade de corpos, faces e features.</summary>
         public bool Light;
         public long Ms;
+        /// <summary>Tempo à espera do documento ativo, fora de Ms.</summary>
+        public long WaitedMs;
         /// <summary>null = não é montagem.</summary>
         public AssemblyShot Assembly;
         public List<BodyShot> Bodies = new List<BodyShot>();

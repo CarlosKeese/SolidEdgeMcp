@@ -140,7 +140,7 @@ Provada com o exe compilado, em peças descartáveis; os casos estão no README 
 - **O aviso traz dois nomes:** o que o usuário vê (`EdgebarName`, "Recorte 2") e o da API.
 - **`Undo` também baixa a contagem de passos**, de propósito: não gera o aviso 5.
 - **Resumida só depois de duas fotos lentas seguidas.** Logo após trocar de documento, uma foto chegou a 646 ms por causa da janela.
-- **Logo após um `Close`, `ActiveDocument` dá `E_FAIL`** mesmo com outra peça aberta: sai `não medido`.
+- **Logo após um `Close`, `ActiveDocument` dá `E_FAIL`** mesmo com outra peça aberta: saía `não medido`; desde a fase 3, a foto de depois espera (abaixo).
 - Com a leitura falhando, os handles da IA são mantidos, e a espera por um Solid Edge ocupado cai de 60 para 5 s durante a foto.
 - Custo: 20 ms por foto em peça simples, 82 a 102 ms com 52 features.
 
@@ -180,6 +180,10 @@ Provada com o exe compilado e o add-in real, em documentos descartáveis; os cas
   alcançou: `não medido`.
 - **Bloco à parte:** a resposta do add-in é texto, não JSON. Ela vai intacta, e a conferência sai em outro bloco.
 - **Repetição:** só a `se_contracao` repete algo, a caixa. Tirar a linha exigiria conhecer cada ferramenta; ficou. Nas de planejar, a linha confirma que nada mudou.
+- **Espera pelo documento ativo:** ao criar um eletrodo, o AutoEDM fecha a peça dele e o SE fica um instante sem documento ativo; a conferência saía `não medido` em
+  todas as criações. A foto de depois agora tenta de novo por até 2 s. Medido: 0,76 s ao criar eletrodo, 0,39 s ao fechar uma peça, nada nos outros casos. A espera não
+  conta para a conferência resumida.
+- **Porta-molde:** criado (15 arquivos) sai como uma peça nova na montagem. Na troca, as placas mudam dentro da submontagem, e a linha só diz que o interior não é medido.
 - **Sem documento antes e depois:** nada a dizer. Sem conexão passou a sair como `não medido`, também nas nativas.
 - Custo: cerca de 20 ms por foto em peça simples; 340 ms logo depois de trocar o ambiente.
 
