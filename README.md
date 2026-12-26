@@ -339,6 +339,8 @@ Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens ne
 
 ## Histórico
 
+- **1.10.0** (26/12/2026) — a conferência mede também superfícies e corpos de construção (faces, área, caixa e se fecharam em sólido), avisa quando uma superfície não chegou a
+  ser criada e não acusa mais de "sem efeito" a cópia de superfície em peça síncrona. `se_api_search` funciona com o Solid Edge fechado. Um erro COM não aparece mais com a mensagem de outro anterior.
 - **1.9.0** (26/12/2026) — `se_api_search` procura em toda a API do Solid Edge instalado, e não só no que o documento aberto alcança; cada resultado traz a
   descrição oficial e as notas medidas das skills. A conferência espera até 5 s pelo documento ativo (eram 2 s).
 - **1.8.0** (26/12/2026) — a conferência automática cobre também as ferramentas do AutoEDM que escrevem (eletrodos, porta-molde, O'ring e as demais), num bloco
