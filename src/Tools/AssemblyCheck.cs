@@ -16,6 +16,8 @@ namespace SolidEdgeMcp.Tools
         /// <summary>Peças + relações. Medido (SE 226.00.11.04): 2 ms por item, então isto é cerca de 1 s por foto. Acima, só as quantidades.</summary>
         internal static int MaxItems = 500;
         private const int Over = 32776, Inconsistent = 32784;           // OccurrenceStatusConstants
+        /// <summary>Diz o que não foi olhado: alterar uma peça ou submontagem por dentro não muda nada do que esta foto lê (medido).</summary>
+        private const string Same = "mesmas peças, posições e situações nesta montagem; o interior das peças e submontagens não é medido";
         private const double MovedMm = 0.001, TurnedDeg = 0.001;
 
         private static readonly Dictionary<int, string> RelType = new Dictionary<int, string> // ObjectType
@@ -114,11 +116,11 @@ namespace SolidEdgeMcp.Tools
             var changed = both.Where(p => p.Old.Status != p.New.Status).Select(p => p.New.Name + " " + Situation(p.Old.Status) + " → " + Situation(p.New.Status)).ToList();
             if (changed.Count > 0) parts.Add("situação: " + List(changed));
             var renamed = both.Where(p => p.Old.Name != p.New.Name).Select(p => p.Old.Name + " → " + p.New.Name).ToList();
-            if (renamed.Count > 0) parts.Add("nome: " + List(renamed));
+            if (renamed.Count > 0) parts.Add("nome ou arquivo: " + List(renamed));
             if (a.Relations != b.Relations) parts.Add("relações " + a.Relations + " → " + b.Relations);
             else if (a.Links.Where((x, i) => x.Type != b.Links[i].Type || x.Status != b.Links[i].Status).Any()) parts.Add("relações: mesma quantidade, mudou tipo, ordem ou situação");
 
-            r.Line = name + ": " + (parts.Count == 0 ? "sem mudança nas peças, nas posições nem na situação das relações" : string.Join("; ", parts));
+            r.Line = name + ": " + (parts.Count == 0 ? Same : string.Join("; ", parts));
 
             var warn = new List<string>();
             foreach (var o in b.Occurrences.Where(o => o.Status == Over || o.Status == Inconsistent))

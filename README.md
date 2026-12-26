@@ -193,7 +193,8 @@ Em montagem, ela diz que peças entraram, saíram, andaram ou mudaram de situaç
 ```
 
 Avisa também de relação entre peças fixas e, no `se_relate`, `se_place_part` e `se_unground`, de peça que andou sem ser a do pedido; no `se_call`, quem
-andou aparece só na linha. Vale o primeiro nível: o que muda dentro de uma submontagem não aparece. Custa cerca de 2 ms por peça e por relação, em cada
+andou aparece só na linha. Vale o primeiro nível: o que muda dentro de uma peça ou
+submontagem não é medido, e a linha diz isso quando não vê mudança. Custa cerca de 2 ms por peça e por relação, em cada
 leitura; acima de 500, somadas, ela conta só as quantidades e diz `conferência resumida`.
 
 ## Arrays tipados e o `Interop.SolidEdge.dll`
@@ -303,7 +304,9 @@ para a conferência resumida, corpo separado e edição dentro da montagem (os d
 
 Conferência em montagem, na mesma data, com o exe compilado e ainda não instalado, em montagens descartáveis de um bloco repetido: mover e girar por `se_call`,
 encosto que arrasta a peça ligada, conflito, peça sobredefinida, relação entre fixas, inserir, soltar, apagar a base e erro sem mudança. Com 250 peças e 250
-fixações, cerca de 1 s por leitura, e depois a resumida. Não testado: montagem real com muitas relações, submontagem, montagem síncrona e peça trocada por outra.
+fixações, cerca de 1 s por leitura, e depois a resumida. Em cópias de dois moldes reais: um com 19 peças e 45 relações (avançar a extração, conflito, suprimir e apagar
+relação, apagar placa; 125 ms por leitura) e um com 63 peças fixas (soltar todas; 260 ms). Um deles também como submontagem de outra montagem, e uma peça trocada por
+outra. Não testado: montagem síncrona e molde com centenas de relações.
 
 Não testado: liberar a escrita com a pergunta na tela (só nos testes automáticos) e login vencido na janela.
 
