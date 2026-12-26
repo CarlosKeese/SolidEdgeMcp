@@ -313,9 +313,9 @@ relação, apagar placa; 125 ms por leitura) e um com 63 peças fixas (soltar to
 outra. Não testado: montagem síncrona e molde com centenas de relações.
 
 Conferência do AutoEDM, na mesma data, com o exe compilado e o add-in de 26/12/2026, em documentos descartáveis: peça nova, soma, `Undo`, erro e recusa sem mudança, troca de
-ambiente, contração (plano e aplicada), alojamento de O'ring cortado, histórico de desfazer zerado, peça inserida em montagem e desenho (`não medido`). Só nos testes
-automáticos: feature com falha, conexão perdida no meio e Solid Edge da ponte fora de alcance. Não testado: criar eletrodos, porta-molde, malha e a ponte num segundo
-Solid Edge.
+ambiente, contração (plano e aplicada), alojamento de O'ring cortado, histórico de desfazer zerado, peça inserida em montagem e desenho (`não medido`); porta-molde criado e trocado, com o produto de um molde real; eletrodo criado a partir de uma peça de ensaio. Só nos testes
+automáticos: feature com falha, conexão perdida no meio e Solid Edge da ponte fora de alcance. Não testado: eletrodo de cavidade real, GAP, refrigeração, malha e a ponte
+num segundo Solid Edge.
 
 Não testado: liberar a escrita com a pergunta na tela (só nos testes automáticos) e login vencido na janela.
 
