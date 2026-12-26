@@ -1,6 +1,6 @@
 # Plano: conferência automática depois de cada escrita
 
-> **Estado (2026-12-26):** fases 0 e 1 feitas no SE 226.00.11.04 (peça e chapa); a 1 ainda não foi publicada. Próxima: fase 2, montagem. Ideia vinda do [bob](https://github.com/bndrwe/bob), que devolve as medidas de cada peça a cada execução.
+> **Estado (2026-12-26):** fases 0, 1 (peça e chapa) e 2 (montagem) feitas no SE 226.00.11.04; nenhuma publicada em versão. Próxima: fase 3, ferramentas do AutoEDM. Ideia vinda do [bob](https://github.com/bndrwe/bob), que devolve as medidas de cada peça a cada execução.
 
 ## Objetivo
 
@@ -76,7 +76,7 @@ Regras:
 Estimativa: 20 a 50 ms por foto em peça simples, duas fotos por escrita. **Peça de molde grande ainda não foi medida.** Se duas fotos
 seguidas passarem de 1 s, as seguintes daquele documento leem só quantidade de corpos, faces e features, e a linha diz `conferência resumida`.
 
-Em montagem com mais de 200 ocorrências, a posição de cada peça não é lida, e a linha avisa.
+Em montagem com mais de 500 itens (peças + relações), só as quantidades são lidas, e a linha avisa. Medido na fase 2.
 
 ## Provas antes de construir
 
@@ -124,7 +124,7 @@ São os tempos das ferramentas atuais, que leem mais do que a foto precisa: vale
 |---|---|---|
 | **0** | As cinco provas (**feitas**) | Respostas anotadas aqui |
 | **1** | Peça e chapa, no `se_call` e no `se_new_block` (**feita**) | Furo certo, feature com falha, feature sem efeito e erro com mudança: cada um com a linha correta, no SE 2026 |
-| **2** | Montagem: `se_place_part`, `se_relate`, `se_unground` e `se_call` | Uma peça sobredefinida de propósito gera o aviso |
+| **2** | Montagem: `se_place_part`, `se_relate`, `se_unground` e `se_call` (**feita**) | Uma peça sobredefinida de propósito gera o aviso |
 | **3** | Ferramentas do AutoEDM que escrevem, medidas por fora | Contrato do pipe sem mudança; sem repetir o que a ferramenta já informa |
 
 Testes automáticos da comparação: igual, mudou, falha nova, falha antiga, documento trocado, foto ausente antes ou depois, tolerância.
@@ -145,6 +145,22 @@ Provada com o exe compilado, em peças descartáveis; os casos estão no README 
 - Custo: 20 ms por foto em peça simples, 82 a 102 ms com 52 features.
 
 Limites: um corpo com pedaços soltos dentro do mesmo `Model` não gera o aviso 4, e renomear uma feature que já falhava a mostra como falha nova.
+
+### Fase 2, como ficou (2026-12-26)
+
+Provada com o exe compilado, em montagens descartáveis; os casos estão no README. O que a prova mudou no desenho:
+
+- **O limite é de peças + relações (500), não de posições.** Cada peça custa cinco leituras e cada relação três, a 0,5 ms: a posição é uma das oito. Deixar só ela
+  de fora quase não economiza. Medido: 100 peças e 100 fixações, 0,4 s por foto; 250 e 250, 1 s.
+- **Identidade:** peça pelo `OccurrenceID`. Relação não tem identificador; a que não governa é reconhecida por tipo, situação e peças, lidos só dela.
+- **Quem contradiz derruba a antiga:** ao criar uma relação em conflito, a nova fica "não satisfeita" e a **antiga** cai para "desconhecida" (0). As duas geram aviso.
+- **Giro pela diferença das matrizes**, porque os ângulos do `GetTransform` podem saltar sem a peça girar.
+- **"Andou sem ser a do pedido" só quando a ferramenta diz quem pode andar** (`ChangeCheck.Movers`). O `se_call` não sabe, então só mostra quem andou.
+- **Achado:** ao soltar peças com `se_unground`, uma relação que estava "entre fixas" passou a governar e puxou uma peça 60 mm. Antes ninguém avisava.
+- Montagem não tem contagem de desfazer: o aviso 5 não vale nela.
+
+Limites: só o primeiro nível, mudança de folga que não move ninguém não aparece, e as features da própria montagem não são lidas. O `se_relate` ainda repete em
+`warnings` o que a conferência diz em `avisos`.
 
 O item 8 do `PLANO_CHAT_E_CONFIGURADOR.md` (desfazer)
 aproveita a contagem de passos que a foto já faz.

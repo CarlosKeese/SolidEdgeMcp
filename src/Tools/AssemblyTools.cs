@@ -51,6 +51,7 @@ namespace SolidEdgeMcp.Tools
                 Title = "Criar relação de montagem",
                 Description = "Cria UMA relação entre faces de duas ocorrências e verifica o resultado: kind=contact (encosto, faces opostas), flush (nivelamento, faces no mesmo sentido) ou axial (cilindro com cilindro). Usa NormalsAligned correto (contact=true, flush=false) e pontos SOBRE as faces automaticamente. Informa status da relação, das ocorrências e quanto a ocorrência 1 se moveu — se ela virar ou andar sem querer, a resposta avisa. Pegue as faces com se_occurrence_faces.",
                 Writes = true,
+                Checked = true,
                 InputSchema = Schema.Object("kind!", Schema.Enum("contact | flush | axial", "contact", "flush", "axial"),
                                             "occurrence1!", Schema.Str("Ocorrência que vai se mover. " + occHelp),
                                             "face1!", Schema.Str("Handle da face (de se_occurrence_faces da ocorrência 1)"),
@@ -74,6 +75,7 @@ namespace SolidEdgeMcp.Tools
                 Title = "Remover fixações automáticas",
                 Description = "Apaga as relações de fixação (GroundRelation3d) de todas as ocorrências, exceto a indicada em 'keep' (que é fixada se ainda não estiver). Necessário depois de inserir peças por API, porque o AddByFilename fixa cada uma.",
                 Writes = true,
+                Checked = true,
                 InputSchema = Schema.Object("keep!", Schema.Str("Ocorrência que deve continuar fixa. " + occHelp)),
                 Handler = Unground
             };
@@ -84,6 +86,7 @@ namespace SolidEdgeMcp.Tools
                 Title = "Inserir peça na montagem",
                 Description = "Insere um arquivo na montagem ativa (Occurrences.AddByFilename), posiciona a origem em mm e, por padrão, REMOVE a fixação automática que o SE cria — para que as relações criadas depois realmente governem a peça.",
                 Writes = true,
+                Checked = true,
                 InputSchema = Schema.Object("path!", Schema.Str("Caminho completo do .par/.asm"),
                                             "x_mm", Schema.Num("Origem X (mm)"), "y_mm", Schema.Num("Origem Y (mm)"), "z_mm", Schema.Num("Origem Z (mm)"),
                                             "ground", Schema.Bool("Manter fixa (padrão false)")),
@@ -244,15 +247,17 @@ namespace SolidEdgeMcp.Tools
 
         private static string OccStatusName(object occ)
         {
-            var s = Se.ToInt(Se.TryGet(occ, "Status"), -1);
-            string n; return OccStatus.TryGetValue(s, out n) ? n : s.ToString(CultureInfo.InvariantCulture);
+            return OccStatusText(Se.ToInt(Se.TryGet(occ, "Status"), -1));
         }
+
+        internal static string OccStatusText(int s) { string n; return OccStatus.TryGetValue(s, out n) ? n : s.ToString(CultureInfo.InvariantCulture); }
 
         private static string RelStatusName(object rel)
         {
-            var s = Se.ToInt(Se.TryGet(rel, "DetailedStatus"), -1);
-            string n; return RelStatus.TryGetValue(s, out n) ? n : s.ToString(CultureInfo.InvariantCulture);
+            return RelStatusText(Se.ToInt(Se.TryGet(rel, "DetailedStatus"), -1));
         }
+
+        internal static string RelStatusText(int s) { string n; return RelStatus.TryGetValue(s, out n) ? n : s.ToString(CultureInfo.InvariantCulture); }
 
         // ------------------------------------------------------------------ tools
 
@@ -314,6 +319,7 @@ namespace SolidEdgeMcp.Tools
             var face1 = Handles.Resolve(Json.Str(a, "face1"));
             var face2 = Handles.Resolve(Json.Str(a, "face2"));
             var before = Frame(occ1);
+            ChangeCheck.Movers = new[] { OccName(occ1) };
             var notes = new List<string>();
 
             object r1, r2;
@@ -425,6 +431,7 @@ namespace SolidEdgeMcp.Tools
             var asm = ActiveAssembly();
             var keep = ResolveOcc(asm, Json.Str(a, "keep"));
             var keepName = OccName(keep);
+            ChangeCheck.Movers = new string[0];
             var rels = Se.Get(asm, "Relations3d");
             var toDelete = new List<object>();
             bool keepGrounded = false;
@@ -455,6 +462,7 @@ namespace SolidEdgeMcp.Tools
             var asm = ActiveAssembly();
             var path = Json.Str(a, "path");
             if (string.IsNullOrEmpty(path) || !System.IO.File.Exists(path)) throw new SeToolException("Arquivo não encontrado: " + path);
+            ChangeCheck.Movers = new string[0];
             var occ = Se.Call(Se.Get(asm, "Occurrences"), "AddByFilename", path);
             if (occ == null) throw new SeToolException("AddByFilename devolveu nulo.");
             double x = (Json.Num(a, "x_mm") ?? 0) / 1000, y = (Json.Num(a, "y_mm") ?? 0) / 1000, z = (Json.Num(a, "z_mm") ?? 0) / 1000;

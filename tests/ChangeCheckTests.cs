@@ -219,7 +219,7 @@ namespace SolidEdgeMcp.Tests
         }
 
         [Theory]
-        [InlineData(2, "desenho")] [InlineData(3, "montagem")] [InlineData(6, "soldagem")] [InlineData(13, "tipo de documento 13")]
+        [InlineData(2, "desenho")] [InlineData(6, "soldagem")] [InlineData(7, "soldagem")] [InlineData(13, "tipo de documento 13")]
         public void Tipo_sem_conferencia_diz_que_nao_mediu(int type, string reason)
         {
             _doc.Type = type;

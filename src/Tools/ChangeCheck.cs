@@ -22,7 +22,12 @@ namespace SolidEdgeMcp.Tools
         private const int BusyMs = 5000;
         private static readonly Dictionary<string, int> Slow = new Dictionary<string, int>();
 
+        /// <summary>Peças de montagem que o pedido pode mover, dito pela ferramenta antes de alterar; null = não se sabe.</summary>
+        internal static ICollection<string> Movers;
+
         private Snapshot _before;
+
+        public ChangeCheck() { Movers = null; }
 
         internal static object ConnectedApp() { return Se.Current; }
         internal static void ForgetSlow() { Slow.Clear(); }
@@ -36,7 +41,7 @@ namespace SolidEdgeMcp.Tools
             if (_before == null) return null;
             var after = Take();
             Log.Info("conferência: fotos em " + _before.Ms + " e " + after.Ms + " ms");
-            try { return Compare(_before, after, undoing); }
+            try { return Compare(_before, after, undoing, Movers); }
             catch (Exception ex) { Log.Error("conferência: " + ex); return new CheckResult { Line = "não medido: " + ex.Message }; }
         }
 
@@ -70,10 +75,12 @@ namespace SolidEdgeMcp.Tools
             if (doc == null) { s.Reason = "o Solid Edge não informou o documento ativo"; return; }
             s.Name = Se.SafeStr(Se.Get(doc, "Name")) ?? "(sem nome)";
             s.Key = Se.SafeStr(Optional(() => Se.Get(doc, "FullName"))) ?? s.Name;
-            s.Reason = Unsupported(Se.ToInt(Se.Get(doc, "Type"), -1));
+            int type = Se.ToInt(Se.Get(doc, "Type"), -1);
+            s.Reason = Unsupported(type);
             if (s.Reason != null) return;
 
             s.Light = SlowPhotos(s.Key) >= 2;
+            if (type == 3 || type == 10) { s.Assembly = AssemblyCheck.Read(doc, s.Light); return; }
             int features = 0;
             var bodies = new List<BodyShot>();
             var models = Se.Get(doc, "Models");
@@ -131,18 +138,17 @@ namespace SolidEdgeMcp.Tools
         {
             switch (type) // DocumentTypeConstants
             {
-                case 1: case 4: case 8: case 9: return null; // peça e chapa
+                case 1: case 4: case 8: case 9: case 3: case 10: return null; // peça, chapa e montagem
                 case 2: return "desenho";
-                case 3: case 7: case 10: return "montagem";
-                case 6: return "soldagem";
+                case 6: case 7: return "soldagem";
                 default: return "tipo de documento " + type;
             }
         }
 
-        private static int Count(object collection) { return Convert.ToInt32(Se.Get(collection, "Count"), CultureInfo.InvariantCulture); }
+        internal static int Count(object collection) { return Convert.ToInt32(Se.Get(collection, "Count"), CultureInfo.InvariantCulture); }
 
         /// <summary>Leitura dispensável: falhou, fica sem. Solid Edge ocupado ou caído interrompe a foto inteira.</summary>
-        private static object Optional(Func<object> read)
+        internal static object Optional(Func<object> read)
         {
             try { return read(); }
             catch (Exception ex)
@@ -156,7 +162,7 @@ namespace SolidEdgeMcp.Tools
         // ------------------------------------------------------------------ comparação (sem COM)
 
         /// <param name="undoing">A chamada foi o próprio Undo: o histórico diminui de propósito.</param>
-        internal static CheckResult Compare(Snapshot a, Snapshot b, bool undoing)
+        internal static CheckResult Compare(Snapshot a, Snapshot b, bool undoing, ICollection<string> movers)
         {
             var r = new CheckResult { NoDocument = a.Key == null && b.Key == null };
             if (b.NoDocument && a.Key != null) { r.Line = "nenhum documento aberto agora (antes: " + a.Name + ")"; return r; }
@@ -169,6 +175,7 @@ namespace SolidEdgeMcp.Tools
             if (b.Reason != null) { r.Line = b.Name + ": não medido: " + b.Reason; return r; }
             if (a.Reason != null) { r.Line = b.Name + ": não medido antes (" + a.Reason + "); agora " + Describe(b); return r; }
 
+            if (a.Assembly != null && b.Assembly != null) { AssemblyCheck.Compare(b.Name, a.Assembly, b.Assembly, movers, r); return r; }
             if (a.Light || b.Light) CompareLight(a, b, r);
             else CompareFull(a, b, r);
 
@@ -246,6 +253,7 @@ namespace SolidEdgeMcp.Tools
 
         private static string Describe(Snapshot s)
         {
+            if (s.Assembly != null) return AssemblyCheck.Describe(s.Assembly);
             if (s.Bodies.Count == 0) return "sem corpo";
             var t = (s.Bodies.Count > 1 ? s.Bodies.Count + " corpos, " : "") + s.Faces + (s.Faces == 1 ? " face" : " faces");
             return s.Light ? t + " (conferência resumida)" : t + ", " + (s.Volume.HasValue ? Num(s.Volume.Value) + " mm³" : "volume não medido");
@@ -289,9 +297,11 @@ namespace SolidEdgeMcp.Tools
 
         private static string Delta(double d)
         {
-            var abs = Math.Abs(d);
-            return (d < 0 ? "−" : "+") + (abs >= 0.01 ? Num(abs) : abs.ToString("G3", CultureInfo.InvariantCulture).Replace('.', ','));
+            return (d < 0 ? "−" : "+") + Small(Math.Abs(d));
         }
+
+        /// <summary>Valor positivo que não some no arredondamento.</summary>
+        internal static string Small(double v) { return v >= 0.01 ? Num(v) : v.ToString("G3", CultureInfo.InvariantCulture).Replace('.', ','); }
 
         /// <summary>O motivo, sem as dicas do ComErrors: elas são para quem fez a chamada, não para a leitura da conferência.</summary>
         private static string Why(Exception ex)
@@ -328,6 +338,8 @@ namespace SolidEdgeMcp.Tools
         /// <summary>Resumida: só quantidade de corpos, faces e features.</summary>
         public bool Light;
         public long Ms;
+        /// <summary>null = não é montagem.</summary>
+        public AssemblyShot Assembly;
         public List<BodyShot> Bodies = new List<BodyShot>();
         /// <summary>Features dos corpos (Model.Features). A árvore conta também os planos de referência.</summary>
         public int Features;
