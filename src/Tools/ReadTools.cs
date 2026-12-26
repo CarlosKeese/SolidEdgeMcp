@@ -117,8 +117,8 @@ namespace SolidEdgeMcp.Tools
 
             var asm = InteropTypes.Assembly;
             r["typedArrays"] = asm != null ? "Interop.SolidEdge: " + InteropTypes.LoadedFrom : "DispatchWrapper[] (Interop.SolidEdge.dll não encontrado)";
-            var dump = TypeInfoReader.DumpPath(Se.SafeStr(Se.TryGet(app, "Version")));
-            r["apiDump"] = File.Exists(dump) ? dump : "(ainda não gerado — rode se_api_dump)";
+            var dump = ApiLibrary.PathFor(Se.SafeStr(Se.TryGet(app, "Version")));
+            r["apiDump"] = ApiLibrary.IsComplete(dump) ? dump : "(ainda não gerado: a primeira se_api_search gera)";
             r["logFile"] = Log.FilePath;
             r["handles"] = Handles.Count;
             return r;

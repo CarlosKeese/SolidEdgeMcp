@@ -90,7 +90,8 @@ powershell -ExecutionPolicy Bypass -File tools\testar-instalador.ps1  # instala 
 | `se_get` | avalia um caminho como `doc.Models.Item(1).Body` | não |
 | `se_call` | chama método/propriedade com marshaling correto | **pode**: anunciada como escrita destrutiva; sem escrita liberada, só `Get*/Is*/Has*/Convert*/Find*/Item` |
 | `se_guia` | consulta as [skills do Solid Edge](https://github.com/CarlosKeese/solid-edge-skills): receitas, armadilhas e erros, por assunto ou busca | não |
-| `se_api_dump` / `se_api_search` | dump cumulativo dos typelibs (o "SDK offline") e busca por regex nele | não |
+| `se_api_search` | busca por regex em toda a API do Solid Edge instalado: assinatura, descrição oficial, biblioteca e as notas medidas da skill sobre o membro | não |
+| `se_api_dump` | regera o arquivo que a busca consulta (raro: a busca gera sozinha, uma vez por versão do Solid Edge) | não |
 | `se_hole_table` | HOLES.TXT e bancos `.xlsx` de furos, com as strings exatas que a API aceita | não |
 | `se_occurrence_faces` | faces de uma ocorrência com handle, Ø, caixa e **ponto sobre a face já em coordenadas da montagem** (vértice → aresta → parâmetro u,v; `pointFrom` diz qual) | não |
 | `se_relations` | diagnóstico das relações e do status de cada ocorrência (bem definida / fixa / subdefinida / **sobredefinida**), detecta fixações automáticas | não |
@@ -237,7 +238,7 @@ Fluxo recomendado: `se_place_part` → `se_unground` (deixar só a peça-base fi
 | `SE_MCP_SE_PID` | PID (ou `--se-pid N`) | atende só aquele Solid Edge |
 | `SE_MCP_INTEROP` | caminho | local do `Interop.SolidEdge.dll` |
 | `SE_MCP_AUTOEDM_PIPE` | nome de pipe | só para teste: outra ponte no lugar da do AutoEDM |
-| `SE_MCP_DATA` | pasta | troca `%LOCALAPPDATA%\SolidEdgeMcp` (logs + dump da API) |
+| `SE_MCP_DATA` | pasta | troca `%LOCALAPPDATA%\SolidEdgeMcp` (logs + arquivo da API) |
 
 ## Problemas comuns
 

@@ -64,8 +64,9 @@ namespace SolidEdgeMcp.Tools
             yield return new ToolDef
             {
                 Name = "se_api_dump",
-                Title = "Gerar dump da API (SDK offline)",
-                Description = "Varre os type libraries do Solid Edge a partir de objetos vivos (aplicação, documento ativo, Models, Body, Face, Edge, RefPlanes, Constructions, Occurrences, seleção) e grava um arquivo CUMULATIVO com todas as interfaces, assinaturas e valores de enums. Rode uma vez por versão do SE (com uma peça aberta, e de novo com uma montagem para cobrir SolidEdgeAssembly).",
+                Title = "Regerar o arquivo da API",
+                Description = "Relê TODAS as bibliotecas (type libraries) do Solid Edge instalado e regrava o arquivo que se_api_search consulta: interfaces, assinaturas, descrições oficiais e valores de enums. "
+                    + "Não depende do documento aberto. Raramente é preciso: a busca gera o arquivo sozinha, uma vez por versão do Solid Edge.",
                 InputSchema = Schema.Object(),
                 Handler = a => ApiDump()
             };
@@ -73,7 +74,10 @@ namespace SolidEdgeMcp.Tools
             {
                 Name = "se_api_search",
                 Title = "Buscar na API",
-                Description = "Busca por regex no dump da API (assinaturas e enums). Ex.: 'FaceOffsets\\.AddEx', 'igQueryCylinder', 'enum FeaturePropertyConstants', 'Holes\\.AddSync'. Gera o dump automaticamente se ainda não existir.",
+                Description = "Busca por regex em TODA a API do Solid Edge instalado (peça, montagem, desenho, constantes...): assinatura, descrição oficial e biblioteca de cada resultado, "
+                    + "mais as notas medidas da skill sobre os membros achados ('notas'), que valem mais que a descrição. As linhas são 'Tipo.Membro(...)'. "
+                    + "Ex.: 'Holes\\.AddSync', '^Occurrences\\.' (membros de um tipo), '^FeaturePropertyConstants\\.' (valores de um enum), 'igQueryCylinder'. "
+                    + "Sem assinatura que sirva, procura nas descrições, que estão em inglês.",
                 InputSchema = Schema.Object("pattern!", Schema.Str("Expressão regular (sem diferenciar maiúsculas)"),
                                             "max", Schema.Int("Máximo de linhas (padrão 80)")),
                 Handler = ApiSearch
@@ -145,12 +149,15 @@ namespace SolidEdgeMcp.Tools
             }
             r["trail"] = trail;
 
-            // alimenta o dump cumulativo de graça (discovery.md)
+            // objeto de biblioteca que não é da instalação do SE: entra no arquivo da API, se ele já existe
             try
             {
-                var dump = TypeInfoReader.DumpPath(Se.SafeStr(Se.TryGet(Se.App(), "Version")));
-                var added = TypeInfoReader.HarvestTypeLibs(new[] { obj }, dump);
-                if (added.Count > 0) r["apiDumpAdded"] = added;
+                var api = ApiLibrary.PathFor(Se.SafeStr(Se.TryGet(Se.App(), "Version")));
+                if (ApiLibrary.IsCurrentFormat(api))
+                {
+                    var added = TypeInfoReader.HarvestTypeLibs(new[] { obj }, api);
+                    if (added.Count > 0) r["apiDumpAdded"] = added;
+                }
             }
             catch (Exception ex) { Log.Warn("harvest: " + ex.Message); }
             return r;
@@ -233,11 +240,31 @@ namespace SolidEdgeMcp.Tools
         private static object ApiDump()
         {
             var app = Se.App();
-            var version = Se.SafeStr(Se.TryGet(app, "Version"));
-            var path = TypeInfoReader.DumpPath(version);
+            var path = ApiLibrary.PathFor(Se.SafeStr(Se.TryGet(app, "Version")));
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var dir = ApiLibrary.ProgramDir(Se.PidOf(app));
+            var r = new Dictionary<string, object> { { "file", path }, { "programFolder", dir } };
+            if (dir != null)
+            {
+                var failed = ApiLibrary.Build(path, ApiLibrary.Files(dir));
+                if (failed.Count > 0) r["unreadable"] = failed;
+            }
+            else
+            {
+                r["warning"] = "Pasta Program do Solid Edge não encontrada: o arquivo só tem as bibliotecas que o documento aberto alcança. "
+                    + "Um membro que não aparece pode existir; confira com se_inspect.";
+                TypeInfoReader.HarvestTypeLibs(LiveSeeds(app), path);
+            }
+            r["libraries"] = File.ReadLines(path).Select(l => TypeInfoReader.LibHeader.Match(l)).Where(m => m.Success).Select(m => m.Groups[1].Value).ToList();
+            r["seconds"] = Math.Round(clock.Elapsed.TotalSeconds, 1);
+            return r;
+        }
+
+        /// <summary>Objetos do documento aberto, um de cada biblioteca que se alcança por eles.</summary>
+        private static List<object> LiveSeeds(object app)
+        {
             var seeds = new List<object> { app };
-            var probed = new List<string> { "app" };
-            Action<string, object> add = (label, o) => { if (o != null) { seeds.Add(o); probed.Add(label); } };
+            Action<string, object> add = (label, o) => { if (o != null) seeds.Add(o); };
 
             object doc = null;
             try { doc = Se.Get(app, "ActiveDocument"); } catch { }
@@ -271,32 +298,35 @@ namespace SolidEdgeMcp.Tools
                 }
                 foreach (var s in Se.Items(Se.TryGet(doc, "SelectSet"), 5)) add("seleção", s);
             }
-            var added = TypeInfoReader.HarvestTypeLibs(seeds, path);
-            var lines = File.Exists(path) ? File.ReadLines(path).Where(l => l.StartsWith("##### LIB")).ToList() : new List<string>();
-            return new Dictionary<string, object>
-            {
-                { "file", path },
-                { "librariesAddedNow", added },
-                { "librariesInFile", lines },
-                { "seeds", probed },
-                { "tip", added.Count == 0 ? "Nada novo: tudo que esses objetos alcançam já está no arquivo. Abra uma montagem (ou selecione arestas/ocorrências) e rode de novo para cobrir outras libs." : "Use se_api_search para consultar." }
-            };
+            return seeds;
         }
 
         private static object ApiSearch(Dictionary<string, object> a)
         {
             var pattern = Json.Str(a, "pattern");
             if (string.IsNullOrEmpty(pattern)) throw new SeToolException("Informe 'pattern'.");
-            int max = Json.Int(a, "max", 80);
-            var app = Se.App();
-            var path = TypeInfoReader.DumpPath(Se.SafeStr(Se.TryGet(app, "Version")));
-            object dumpInfo = null;
-            if (!File.Exists(path)) dumpInfo = ApiDump();
-            var hits = TypeInfoReader.Search(path, pattern, max);
-            var r = new Dictionary<string, object> { { "file", path }, { "pattern", pattern }, { "hits", hits } };
+            int max = Math.Max(1, Json.Int(a, "max", 80));
+            var path = ApiLibrary.PathFor(Se.SafeStr(Se.TryGet(Se.App(), "Version")));
+            object generated = null;
+            if (!ApiLibrary.IsComplete(path)) generated = ApiDump();
+            return SearchResult(path, pattern, max, generated);
+        }
+
+        internal static Dictionary<string, object> SearchResult(string path, string pattern, int max, object generated)
+        {
+            bool byHelp;
+            var hits = ApiLibrary.Search(path, pattern, out byHelp);
+            var shown = hits.Take(max).ToList();
+            var r = new Dictionary<string, object> { { "file", path }, { "pattern", pattern }, { "total", hits.Count }, { "hits", shown.Select(h => h.ToString()).ToList() } };
+            if (hits.Count > shown.Count) r["limit"] = "Mostrando " + shown.Count + " de " + hits.Count + ": refine o padrão.";
+            if (byHelp) r["tip"] = "Nenhuma assinatura serve; estes foram achados pela descrição.";
             if (hits.Count == 0)
-                r["tip"] = "Sem resultado. O membro pode estar numa lib ainda não varrida (rode se_api_dump com outro tipo de documento aberto) ou só existir no objeto vivo — confira com se_inspect.";
-            if (dumpInfo != null) r["dumpGenerated"] = dumpInfo;
+                r["tip"] = ApiLibrary.IsComplete(path)
+                    ? "Nada em toda a API desta instalação: um membro com esse nome não existe aqui. Tente parte do nome, ou veja o objeto vivo com se_inspect."
+                    : "Sem resultado, mas o arquivo está incompleto (ver 'dumpGenerated'): confira com se_inspect.";
+            var notes = SkillGuide.Embedded.Notes(shown.Select(h => h.Member).Where(m => m != null).Distinct().Take(20));
+            if (notes.Count > 0) r["notas"] = notes;
+            if (generated != null) r["dumpGenerated"] = generated;
             return r;
         }
 

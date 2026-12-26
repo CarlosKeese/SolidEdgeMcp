@@ -63,11 +63,11 @@
     },
     {
       "name": "se_api_dump",
-      "description": "Gera o dump cumulativo dos type libraries"
+      "description": "Regera o arquivo com toda a API do Solid Edge instalado"
     },
     {
       "name": "se_api_search",
-      "description": "Busca assinaturas e enums no dump"
+      "description": "Busca em toda a API: assinaturas, descrições, enums e notas medidas"
     },
     {
       "name": "se_hole_table",

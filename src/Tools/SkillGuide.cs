@@ -4,6 +4,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace SolidEdgeMcp.Tools
 {
@@ -147,6 +148,73 @@ namespace SolidEdgeMcp.Tools
                 sb.Append("\nassunto='").Append(h.Chapter.Id).Append("' secao='").Append(h.Number).Append("' — ").Append(s.Title).Append("\n  ").Append(Snippet(s.Text, words)).Append('\n');
             }
             return sb.ToString().TrimStart('\n');
+        }
+
+        // ------------------------------------------------------------------ notas sobre membros da API (se_api_search)
+
+        private const int NotesMax = 6, NotesPerMember = 2, NoteLength = 300;
+
+        /// <summary>
+        /// O que as skills mediram sobre cada "Tipo.Membro". Mesma regra do gerador do SDK da skill (build_sdk.py): a linha cita
+        /// Tipo.Membro, ou `Membro` entre crases num parágrafo que cita o Tipo. Constante (igX, seX) basta pelo nome.
+        /// </summary>
+        public List<string> Notes(IEnumerable<string> members)
+        {
+            var notes = new List<string>(); var used = new HashSet<string>();
+            foreach (var full in members)
+            {
+                var type = full.Substring(0, full.IndexOf('.')); var member = full.Substring(type.Length + 1);
+                var whole = new Regex(@"\b" + Regex.Escape(full) + @"\b");
+                var citesType = new Regex(@"\b" + Regex.Escape(type) + @"\.\w|`" + Regex.Escape(type) + "`");
+                var alone = new Regex(Regex.IsMatch(member, "^(ig|se)[A-Z]") ? @"\b" + Regex.Escape(member) + @"\b" : "`" + Regex.Escape(member) + @"(\(\))?`");
+                bool constant = Regex.IsMatch(member, "^(ig|se)[A-Z]");
+                int found = 0;
+                foreach (var c in Chapters)
+                    for (int i = 0; i < c.Sections.Count && found < NotesPerMember; i++)
+                    {
+                        if (c.Sections[i].Text.IndexOf(member, StringComparison.Ordinal) < 0) continue;
+                        foreach (var paragraph in Regex.Split(c.Sections[i].Text, @"\n\s*\n"))
+                        {
+                            bool typeHere = constant || citesType.IsMatch(paragraph);
+                            var line = Items(paragraph).FirstOrDefault(l => l.Length > 0 && l.IndexOf("apiq", StringComparison.Ordinal) < 0
+                                && (whole.IsMatch(l) || (typeHere && alone.IsMatch(l)
+                                    && (constant || l[0] != '|' || citesType.IsMatch(l))))); // linha de tabela não herda o tipo das outras
+                            if (line == null) continue;
+                            var at = whole.Match(line); if (!at.Success) at = alone.Match(line);
+                            line = Around(line, at.Index);
+                            if (!used.Add(c.Id + "|" + line)) continue;
+                            notes.Add(full + ": " + line + " (se_guia assunto='" + c.Id + "' secao='" + (i + 1) + "')");
+                            found++;
+                            break;
+                        }
+                        if (notes.Count >= NotesMax) return notes;
+                    }
+            }
+            return notes;
+        }
+
+        /// <summary>O texto das skills quebra a linha no meio da frase: junta cada item de lista, linha de tabela ou parágrafo.</summary>
+        private static List<string> Items(string paragraph)
+        {
+            var items = new List<string>();
+            foreach (var raw in paragraph.Split('\n'))
+            {
+                var l = Regex.Replace(raw, @"\s+", " ").Trim();
+                if (items.Count == 0 || Regex.IsMatch(l, @"^([-*|#]|\d+\.|```)")) items.Add(l);
+                else items[items.Count - 1] += " " + l;
+            }
+            return items;
+        }
+
+        /// <summary>O pedaço que cabe na nota, com o membro dentro e sem cortar palavra.</summary>
+        private static string Around(string text, int at)
+        {
+            if (text.Length <= NoteLength) return text;
+            int from = Math.Max(0, Math.Min(at - 100, text.Length - NoteLength));
+            if (from > 0) { int s = text.IndexOf(' ', from); from = s >= 0 && s < at ? s + 1 : from; }
+            int to = Math.Min(text.Length, from + NoteLength);
+            if (to < text.Length) { int s = text.LastIndexOf(' ', to); if (s > at) to = s; }
+            return (from > 0 ? "…" : "") + text.Substring(from, to - from) + (to < text.Length ? "…" : "");
         }
 
         private sealed class Hit { public Chapter Chapter; public int Number, Words, Score; }
