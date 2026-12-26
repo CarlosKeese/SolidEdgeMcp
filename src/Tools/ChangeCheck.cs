@@ -23,8 +23,8 @@ namespace SolidEdgeMcp.Tools
         internal static int SlowMs = 1000;
         /// <summary>Com um diálogo aberto no SE, cada leitura esperaria o filtro inteiro (60 s).</summary>
         private const int BusyMs = 5000;
-        /// <summary>Quanto a foto de depois espera pelo documento ativo. Medido (SE 226.00.11.04): volta em cerca de 0,8 s depois de criar um eletrodo.</summary>
-        internal static int DocumentWaitMs = 2000;
+        /// <summary>Quanto a foto de depois espera pelo documento ativo. Medido (SE 226.00.11.04): volta entre 0,8 e 1,3 s depois de criar um eletrodo pequeno.</summary>
+        internal static int DocumentWaitMs = 5000;
         private const int DocumentPollMs = 100;
         private static readonly Dictionary<string, int> Slow = new Dictionary<string, int>();
 

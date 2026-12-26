@@ -312,7 +312,7 @@ fixações, cerca de 1 s por leitura, e depois a resumida. Em cópias de dois mo
 relação, apagar placa; 125 ms por leitura) e um com 63 peças fixas (soltar todas; 260 ms). Um deles também como submontagem de outra montagem, e uma peça trocada por
 outra. Não testado: montagem síncrona e molde com centenas de relações.
 
-Conferência do AutoEDM, na mesma data, com o exe compilado e o add-in de 26/12/2026, em documentos descartáveis: peça nova, soma, `Undo`, erro e recusa sem mudança, troca de
+Conferência do AutoEDM, na mesma data, com o exe compilado (e, no `Undo` e no eletrodo, também pela 1.8.0 instalada) e o add-in de 26/12/2026, em documentos descartáveis: peça nova, soma, `Undo`, erro e recusa sem mudança, troca de
 ambiente, contração (plano e aplicada), alojamento de O'ring cortado, histórico de desfazer zerado, peça inserida em montagem e desenho (`não medido`); porta-molde criado e trocado, com o produto de um molde real; eletrodo criado a partir de uma peça de ensaio. Só nos testes
 automáticos: feature com falha, conexão perdida no meio e Solid Edge da ponte fora de alcance. Não testado: eletrodo de cavidade real, GAP, refrigeração, malha e a ponte
 num segundo Solid Edge.
@@ -326,7 +326,8 @@ Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens ne
 
 ## Histórico
 
-- **1.8.0** (não publicada) — a conferência automática cobre também as ferramentas do AutoEDM que escrevem (eletrodos, porta-molde, O'ring e as demais), num bloco
+- **Próxima versão** — a conferência espera até 5 s pelo documento ativo (eram 2 s).
+- **1.8.0** (26/12/2026) — a conferência automática cobre também as ferramentas do AutoEDM que escrevem (eletrodos, porta-molde, O'ring e as demais), num bloco
   à parte e sem mudar o add-in. Ela espera até 2 s pelo documento ativo, então criar eletrodo e fechar documento também são medidos. Skills de 26/12/2026.
 - **1.7.0** (26/12/2026) — conferência automática: depois de cada escrita em peça, chapa ou montagem, a resposta diz o que mudou de fato e avisa o que saiu
   errado (feature com falha, corpo que sumiu, peça sobredefinida, relação que não governa). As ferramentas do AutoEDM ainda não são conferidas.
