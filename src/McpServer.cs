@@ -243,10 +243,15 @@ namespace SolidEdgeMcp
             var sw = System.Diagnostics.Stopwatch.StartNew();
             Log.Info("-> " + name + " " + Json.Serialize(args));
             WriteGate.ReadOnlyTool = tool.CanWrite ? null : name;
+            // As duas fotos ficam dentro da mesma vez no SeQueue. A que escreve conforme os argumentos fotografa quando a trava aceita.
+            var check = tool.Checked ? new Tools.ChangeCheck() : null;
+            if (check != null) WriteGate.Accepted = check.Before;
             try
             {
+                if (check != null && tool.Writes) check.Before();
                 var result = tool.ProgressHandler != null ? tool.ProgressHandler(args, progress) : tool.Handler(args);
                 sw.Stop();
+                AddCheck(result as Dictionary<string, object>, check, args);
                 var full = result as ToolResult;
                 if (full != null)
                 {
@@ -262,9 +267,26 @@ namespace SolidEdgeMcp
                 sw.Stop();
                 var msg = Com.ComErrors.Describe(ex);
                 Log.Warn("<- " + name + " ERRO (" + sw.ElapsedMilliseconds + " ms): " + msg);
-                return ToolText("Erro: " + msg, true);
+                // Erro não prova que nada mudou: o Solid Edge às vezes cria a geometria e lança a exceção.
+                var seen = RunCheck(check, args);
+                return ToolText("Erro: " + msg + (seen == null || seen.NoDocument ? "" : "\n" + seen.AsText()), true);
             }
-            finally { WriteGate.ReadOnlyTool = null; }
+            finally { WriteGate.ReadOnlyTool = null; WriteGate.Accepted = null; }
+        }
+
+        private static Tools.CheckResult RunCheck(Tools.ChangeCheck check, Dictionary<string, object> args)
+        {
+            var seen = check == null ? null : check.After(string.Equals(Json.Str(args, "member"), "Undo", StringComparison.OrdinalIgnoreCase));
+            if (seen != null) Log.Info(seen.AsText());
+            return seen;
+        }
+
+        private static void AddCheck(Dictionary<string, object> result, Tools.ChangeCheck check, Dictionary<string, object> args)
+        {
+            var seen = result == null ? null : RunCheck(check, args);
+            if (seen == null) return;
+            result["conferencia"] = seen.Line;
+            if (seen.Warnings.Count > 0) result["avisos"] = seen.Warnings;
         }
 
         private static Dictionary<string, object> ToolContent(ToolResult r)
@@ -332,6 +354,8 @@ namespace SolidEdgeMcp
         public bool Additive;
         /// <summary>Lê ou escreve conforme os argumentos, e pede a trava por dentro. Para o cliente, é ferramenta de escrita.</summary>
         public bool MayWrite;
+        /// <summary>Mede o documento ativo antes e depois de escrever e diz o que mudou (Tools.ChangeCheck).</summary>
+        public bool Checked;
         /// <summary>Não espera a vez no Solid Edge: não o usa, ou só pergunta o estado.</summary>
         public bool NoQueue;
         public bool CanWrite { get { return Writes || MayWrite; } }

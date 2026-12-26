@@ -1,0 +1,161 @@
+# Plano: conferência automática depois de cada escrita
+
+> **Estado (2026-12-26):** fases 0 e 1 feitas no SE 226.00.11.04 (peça e chapa); a 1 ainda não foi publicada. Próxima: fase 2, montagem. Ideia vinda do [bob](https://github.com/bndrwe/bob), que devolve as medidas de cada peça a cada execução.
+
+## Objetivo
+
+Toda ferramenta que altera o modelo passa a dizer **o que mudou de fato**, sem a IA ter de lembrar de medir. O Solid Edge não lança erro
+quando uma feature falha, e a skill já registrou os dois enganos: `Status` OK com volume errado, e exceção com a geometria criada.
+
+Hoje cada ferramenta confere do seu jeito: `se_new_block` conta faces, `se_relate` mostra se a peça andou, e o `se_call` só olha o `.Status` do
+objeto devolvido. Se a chamada devolve nulo, ou quebra outra feature, ninguém avisa.
+
+## O que a IA recebe
+
+Um campo novo, `conferencia`, com uma linha de texto. `avisos` só aparece quando há algo errado.
+
+```json
+"conferencia": "Peça2: volume 40000 → 39214,6 mm³ (−785,4); faces 6 → 7; caixa igual; features 1 → 2",
+"avisos": ["Recorte 2 (ExtrudedCutout_2) entrou com FALHA na árvore. Apague antes de tentar de novo."]
+```
+
+| Situação | Texto |
+|---|---|
+| Nada mudou | `Peça2: sem mudança no sólido nem na árvore` |
+| Documento novo, aberto ou trocado | `documento ativo agora é Peça3: 6 faces, 40000 mm³`, sem comparar um com o outro |
+| Não deu para ler | `Peça2: não medido: <motivo>`. **Nunca** "sem mudança" |
+| A chamada deu erro, mas mudou algo | a mensagem de erro e, junto, o que mudou |
+
+## O que se mede
+
+| Documento | Leituras |
+|---|---|
+| Peça e chapa | por corpo: `Body.Volume`, `Body.IsSolid`, `Faces(1).Count`, `GetExactRange`; quantidade de `Models`, de `Constructions` e de features; nomes das que estão com falha; `UndoTransactionCount` |
+| Montagem | quantidade de ocorrências e de relações; ocorrências por situação (bem definida, fixa, sobredefinida); relações não satisfeitas; quais peças andaram |
+| Desenho | nada na primeira versão: responde `não medido: desenho` |
+
+`Body.Volume`, `Body.IsSolid` e `UndoTransactionCount` estão no dump do SE 2026 (226.00.11.04). Os dois primeiros foram lidos ao vivo nesta data.
+
+**Avisos:**
+
+1. Feature nova com falha, ou feature antiga que passou a falhar.
+2. Feature criada sem mudar volume, faces nem caixa.
+3. O corpo sumiu ou deixou de ser sólido.
+4. Surgiu um corpo separado, quando se esperava unir.
+5. O histórico de desfazer foi a zero **e o documento continua com alterações não salvas** (armadilha medida na skill: apagar esboço que nenhuma feature
+   usou). Salvar também zera a contagem, e aí não há aviso.
+6. Montagem: peça que passou a sobredefinida, relação que deixou de ser satisfeita, peça que andou sem ser a do pedido.
+
+O aviso 4 é só informativo: criar corpo separado pode ser a intenção.
+
+## Como encaixa no código
+
+Um lugar só, sem mexer em cada ferramenta:
+
+- **Classe nova `src\Tools\ChangeCheck.cs`:** tira a foto (`Snapshot`), compara duas e escreve a linha. A comparação não usa COM; por isso se testa sem o Solid Edge.
+- **Foto de antes:** no primeiro `WriteGate.Demand` aceito, que já é a porta de toda escrita do `se_call`, e no `Execute` para as que têm `Writes = true`.
+  Leitura nunca passa por aí e continua sem custo.
+- **Foto de depois:** no `McpServer.Execute`, com sucesso **ou** com exceção.
+- Tudo dentro da mesma vez no `SeQueue`: outro programa de IA não entra entre as duas fotos.
+
+Regras:
+
+- A conferência **não muda o resultado**: falha ao medir não vira erro da ferramenta, e aviso não vira `isError`.
+- Ela só lê. Não registra handles, não atualiza a vista, não recalcula nem troca o documento ativo.
+- Mede o documento **ativo** e diz o nome dele. Um handle de outro documento altera algo que ela não vê, e o nome deixa isso claro.
+- Nada de rejeitar ou desfazer sozinha. Quem decide é a IA e o usuário.
+
+## Custo
+
+| Medido | Tempo |
+|---|---|
+| `Body.Volume`, bloco de 6 faces, 1ª leitura da sessão / seguintes | 333 ms / 11 ms |
+| `se_part_geometry` e `se_feature_tree`, mesmo bloco | 34 e 33 ms |
+| Médias no log desde 30/09: geometria (49 usos), árvore (20), `se_call` (1308) | 94, 48 e 77 ms |
+
+Estimativa: 20 a 50 ms por foto em peça simples, duas fotos por escrita. **Peça de molde grande ainda não foi medida.** Se duas fotos
+seguidas passarem de 1 s, as seguintes daquele documento leem só quantidade de corpos, faces e features, e a linha diz `conferência resumida`.
+
+Em montagem com mais de 200 ocorrências, a posição de cada peça não é lida, e a linha avisa.
+
+## Provas antes de construir
+
+Em peça descartável, com a escrita liberada pelo usuário:
+
+1. Ler volume, faces e árvore **com um esboço aberto**, antes do `Profile.End`, atrapalha a feature seguinte?
+2. A leitura altera `UndoTransactionCount` ou o indicador de não salvo?
+3. Tempo da foto numa placa de molde real e numa montagem de porta-molde (só leitura).
+4. Peça editada dentro da montagem: a skill registra `Body.Faces` com `E_FAIL`. Confirmar que sai `não medido`.
+5. Ruído do volume entre duas leituras sem mudança, para definir a tolerância do "igual".
+
+### Respostas (2026-12-25, SE 226.00.11.04)
+
+| Prova | Resposta | Medida |
+|---|---|---|
+| 1 | **Não atrapalha**, no ordenado e no síncrono | Volume, faces, caixa e árvore lidos depois de criar o perfil e depois do círculo, antes do `End`. No ordenado, o furo Ø6 × 25 tirou 706,86 mm³ com e sem as leituras; no síncrono só foi feito com elas, e tirou o mesmo |
+| 2 | **Não altera** nenhum dos dois | Peça salva: `Dirty` seguiu falso e a contagem em 0. Com 2 passos no histórico: seguiu em 2. Medido só no ordenado |
+| 3 | Peça: rápido. Montagem: perto do limite | Tabela abaixo |
+| 4 | **Dá para medir.** O `E_FAIL` da skill (SE 2023) não se repetiu | Peça ordenada simples, `InPlaceActivated` verdadeiro: volume e 8 faces lidos; ao suprimir um furo, 7 faces e o volume certo |
+| 5 | Ruído relativo de até 4 × 10⁻¹⁵ | Bloco: idêntico, mesmo após recalcular. Placa e flange: só os últimos dígitos |
+
+| Documento (cópia temporária) | Leitura | Tempo |
+|---|---|---|
+| Placa de molde, 372 faces, 15 itens na árvore | volume / contagem de faces / caixa / árvore | 11 a 18 / 11 a 19 / 5 a 6 / 81 ms |
+| Flange, 772 faces, 4 itens na árvore | volume / contagem de faces | 36 a 41 / 25 ms |
+| Molde montado, 91 peças e 91 fixações | posições / relações e situações | 316 / 436 ms |
+
+São os tempos das ferramentas atuais, que leem mais do que a foto precisa: valem como teto.
+
+**O que isso define:**
+
+- A foto **não** precisa ser suspensa com esboço aberto.
+- "Igual" no volume: diferença relativa menor que 10⁻⁹.
+- `não medido` continua existindo para o `E_FAIL`: a causa dele no SE 2023 não é conhecida, e a prova foi numa peça só.
+- Da árvore, ler só nome e situação. A ferramenta atual gasta uns 5 ms por item, o que daria meio segundo em 100 features.
+- Montagem: no ritmo medido, 200 peças dariam cerca de 1,7 s por foto. Recomendado baixar o limite de 200 para 100 até medir a leitura enxuta, na fase 2.
+
+**Não medido:** peça ordenada com muitas features, montagem com relações além de fixação, e leitura com esboço aberto dentro da montagem.
+
+**Achado para a skill:** o comando 57872 (editar no lugar) só ativa a janela da peça quando ela já está aberta sozinha, e `InPlaceActivated` fica falso.
+
+## Fases
+
+| Fase | Entrega | Pronto quando |
+|---|---|---|
+| **0** | As cinco provas (**feitas**) | Respostas anotadas aqui |
+| **1** | Peça e chapa, no `se_call` e no `se_new_block` (**feita**) | Furo certo, feature com falha, feature sem efeito e erro com mudança: cada um com a linha correta, no SE 2026 |
+| **2** | Montagem: `se_place_part`, `se_relate`, `se_unground` e `se_call` | Uma peça sobredefinida de propósito gera o aviso |
+| **3** | Ferramentas do AutoEDM que escrevem, medidas por fora | Contrato do pipe sem mudança; sem repetir o que a ferramenta já informa |
+
+Testes automáticos da comparação: igual, mudou, falha nova, falha antiga, documento trocado, foto ausente antes ou depois, tolerância.
+
+### Fase 1, como ficou (2026-12-26)
+
+Provada com o exe compilado, em peças descartáveis; os casos estão no README ("Estado da validação"). O que a prova mudou no desenho:
+
+- **"features" vem de `Model.Features`.** A árvore (`DesignEdgebarFeatures`) conta também os 3 planos de referência; ela serve para nomes e falhas. Assim, criar
+  um plano não passa por "feature sem efeito".
+- **Feature sem efeito é rara:** o SE 2026 já marca como falha o corte no ar, o corte repetido, a saliência dentro do sólido e o espelho sobre si mesmo.
+  O caso com status OK que se achou foi a escala 1:1.
+- **O aviso traz dois nomes:** o que o usuário vê (`EdgebarName`, "Recorte 2") e o da API.
+- **`Undo` também baixa a contagem de passos**, de propósito: não gera o aviso 5.
+- **Resumida só depois de duas fotos lentas seguidas.** Logo após trocar de documento, uma foto chegou a 646 ms por causa da janela.
+- **Logo após um `Close`, `ActiveDocument` dá `E_FAIL`** mesmo com outra peça aberta: sai `não medido`.
+- Com a leitura falhando, os handles da IA são mantidos, e a espera por um Solid Edge ocupado cai de 60 para 5 s durante a foto.
+- Custo: 20 ms por foto em peça simples, 82 a 102 ms com 52 features.
+
+Limites: um corpo com pedaços soltos dentro do mesmo `Model` não gera o aviso 4, e renomear uma feature que já falhava a mostra como falha nova.
+
+O item 8 do `PLANO_CHAT_E_CONFIGURADOR.md` (desfazer)
+aproveita a contagem de passos que a foto já faz.
+
+## Fora do escopo
+
+Medir folga e interferência entre peças, executar várias operações numa chamada e reduzir a lista de ferramentas. São ideias separadas.
+
+## Decisões em aberto
+
+| Pergunta | Recomendação |
+|---|---|
+| Dá para desligar? | Não na primeira versão. Só criar a opção se a prova 3 mostrar demora |
+| Conferir também o AutoEDM? | Sim, mas por último: várias ferramentas dele já devolvem medida própria |
