@@ -16,6 +16,8 @@ namespace SolidEdgeMcp.Tools
     {
         /// <summary>Aplicação já conectada. A foto nunca reconecta: com o SE caído, mediria outra instância.</summary>
         internal static Func<object> App = ConnectedApp;
+        /// <summary>Aplicação do Solid Edge de um PID: a ponte do AutoEDM pode estar em outro que não o conectado. null = não alcançou.</summary>
+        internal static Func<int, object> AppOf = HostApp;
         /// <summary>Duas fotos seguidas mais lentas que isto: as próximas daquele documento são resumidas. Uma só pode ser a janela abrindo.</summary>
         internal static int SlowMs = 1000;
         /// <summary>Com um diálogo aberto no SE, cada leitura esperaria o filtro inteiro (60 s).</summary>
@@ -25,11 +27,30 @@ namespace SolidEdgeMcp.Tools
         /// <summary>Peças de montagem que o pedido pode mover, dito pela ferramenta antes de alterar; null = não se sabe.</summary>
         internal static ICollection<string> Movers;
 
+        private readonly Func<object> _app;
         private Snapshot _before;
 
-        public ChangeCheck() { Movers = null; }
+        public ChangeCheck() { Movers = null; _app = () => App(); }
+
+        /// <summary>Confere o Solid Edge do PID dado. As duas fotos usam a mesma aplicação, achada na primeira.</summary>
+        public ChangeCheck(int sePid)
+        {
+            Movers = null;
+            object host = null;
+            _app = () => host ?? (host = AppOf(sePid));
+        }
 
         internal static object ConnectedApp() { return Se.Current; }
+
+        /// <summary>Não mexe na conexão das nativas: só a aproveita quando é a do mesmo processo.</summary>
+        internal static object HostApp(int sePid)
+        {
+            if (sePid == 0) return null;
+            try { if (Se.Current != null && Se.PidOf(Se.Current) == sePid) return Se.Current; }
+            catch (Exception ex) { Log.Warn("conferência: conexão atual sem resposta (" + ex.Message + ")"); }
+            return SeInstances.Find(sePid);
+        }
+
         internal static void ForgetSlow() { Slow.Clear(); }
 
         /// <summary>Foto de antes. Só a primeira vale.</summary>
@@ -47,7 +68,7 @@ namespace SolidEdgeMcp.Tools
 
         // ------------------------------------------------------------------ foto
 
-        private static Snapshot Take()
+        private Snapshot Take()
         {
             var s = new Snapshot();
             var sw = Stopwatch.StartNew();
@@ -56,7 +77,7 @@ namespace SolidEdgeMcp.Tools
             {
                 OleMessageFilter.TimeoutMs = Math.Min(timeout, BusyMs);
                 Se.KeepHandles = true;
-                Read(App(), s);
+                Read(_app(), s);
             }
             catch (Exception ex) { s.Reason = Why(ex); }
             finally { Se.KeepHandles = false; OleMessageFilter.TimeoutMs = timeout; }
@@ -164,7 +185,7 @@ namespace SolidEdgeMcp.Tools
         /// <param name="undoing">A chamada foi o próprio Undo: o histórico diminui de propósito.</param>
         internal static CheckResult Compare(Snapshot a, Snapshot b, bool undoing, ICollection<string> movers)
         {
-            var r = new CheckResult { NoDocument = a.Key == null && b.Key == null };
+            var r = new CheckResult { NoDocument = a.NoDocument && b.NoDocument };
             if (b.NoDocument && a.Key != null) { r.Line = "nenhum documento aberto agora (antes: " + a.Name + ")"; return r; }
             if (b.Key == null) { r.Line = "não medido: " + b.Reason; return r; }
             if (a.NoDocument || (a.Key != null && a.Key != b.Key))

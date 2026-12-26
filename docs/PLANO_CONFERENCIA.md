@@ -1,6 +1,6 @@
 # Plano: conferência automática depois de cada escrita
 
-> **Estado (2026-12-26):** fases 0, 1 (peça e chapa) e 2 (montagem) feitas no SE 226.00.11.04; publicadas na 1.7.0. Próxima: fase 3, ferramentas do AutoEDM. Ideia vinda do [bob](https://github.com/bndrwe/bob), que devolve as medidas de cada peça a cada execução.
+> **Estado (2026-12-26):** fases 0, 1 (peça e chapa) e 2 (montagem) feitas no SE 226.00.11.04 e publicadas na 1.7.0. Fase 3 (ferramentas do AutoEDM) feita, ainda não publicada. Ideia vinda do [bob](https://github.com/bndrwe/bob), que devolve as medidas de cada peça a cada execução.
 
 ## Objetivo
 
@@ -125,7 +125,7 @@ São os tempos das ferramentas atuais, que leem mais do que a foto precisa: vale
 | **0** | As cinco provas (**feitas**) | Respostas anotadas aqui |
 | **1** | Peça e chapa, no `se_call` e no `se_new_block` (**feita**) | Furo certo, feature com falha, feature sem efeito e erro com mudança: cada um com a linha correta, no SE 2026 |
 | **2** | Montagem: `se_place_part`, `se_relate`, `se_unground` e `se_call` (**feita**) | Uma peça sobredefinida de propósito gera o aviso |
-| **3** | Ferramentas do AutoEDM que escrevem, medidas por fora | Contrato do pipe sem mudança; sem repetir o que a ferramenta já informa |
+| **3** | Ferramentas do AutoEDM que escrevem, medidas por fora (**feita**) | Contrato do pipe sem mudança; sem repetir o que a ferramenta já informa |
 
 Testes automáticos da comparação: igual, mudou, falha nova, falha antiga, documento trocado, foto ausente antes ou depois, tolerância.
 
@@ -169,6 +169,21 @@ Limites: só o primeiro nível, mudança de folga que não move ninguém não ap
 
 O item 8 do `PLANO_CHAT_E_CONFIGURADOR.md` (desfazer)
 aproveita a contagem de passos que a foto já faz.
+
+### Fase 3, como ficou (2026-12-26)
+
+Provada com o exe compilado e o add-in real, em documentos descartáveis; os casos estão no README. O contrato do pipe não mudou e o AutoEDM não foi tocado.
+
+- **Onde:** em `AutoEdmTools.Call`. A foto de antes sai depois de a trava aceitar e antes de o pedido ir pelo pipe; a de depois, com a resposta, a recusa do add-in ou a
+  conexão perdida. Ferramenta de leitura não é medida; nome fora do catálogo conta como escrita, como na trava.
+- **Qual Solid Edge:** o do PID que hospeda a ponte. Se for o já conectado, aproveita a conexão; senão, acha a aplicação só para as fotos, sem trocar a das nativas. Não
+  alcançou: `não medido`.
+- **Bloco à parte:** a resposta do add-in é texto, não JSON. Ela vai intacta, e a conferência sai em outro bloco.
+- **Repetição:** só a `se_contracao` repete algo, a caixa. Tirar a linha exigiria conhecer cada ferramenta; ficou. Nas de planejar, a linha confirma que nada mudou.
+- **Sem documento antes e depois:** nada a dizer. Sem conexão passou a sair como `não medido`, também nas nativas.
+- Custo: cerca de 20 ms por foto em peça simples; 340 ms logo depois de trocar o ambiente.
+
+Limites: vale o documento ativo, então a peça criada ou alterada em segundo plano por uma ferramenta de montagem só aparece se mudar as peças da montagem.
 
 ## Fora do escopo
 

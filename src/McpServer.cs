@@ -297,6 +297,8 @@ namespace SolidEdgeMcp
                 {
                     { "type", "image" }, { "data", r.ImageBase64 }, { "mimeType", r.ImageMime ?? "image/jpeg" }
                 });
+            if (r.Check != null)
+                ((List<object>)d["content"]).Add(new Dictionary<string, object> { { "type", "text" }, { "text", r.Check } });
             return d;
         }
 
@@ -340,6 +342,8 @@ namespace SolidEdgeMcp
         public bool IsError;
         public string ImageBase64;
         public string ImageMime;
+        /// <summary>O que mudou de fato (Tools.ChangeCheck), medido por este servidor. Sai num bloco próprio: o texto do add-in vai intacto.</summary>
+        public string Check;
     }
 
     internal sealed class ToolDef

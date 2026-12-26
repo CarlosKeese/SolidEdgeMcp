@@ -9,6 +9,7 @@ using System.Threading;
 using SolidEdgeMcp.AutoEdm;
 using SolidEdgeMcp.Com;
 using SolidEdgeMcp.Guide;
+using SolidEdgeMcp.Tools;
 using Xunit;
 
 [assembly: CollectionBehavior(DisableTestParallelization = true)]
@@ -23,6 +24,10 @@ namespace SolidEdgeMcp.Tests
         public string Mode = "leitura";
         public bool OldAddIn;
         public bool Mute;
+        /// <summary>O que a ferramenta de escrita faz no modelo, antes de responder.</summary>
+        public Action Work = () => { };
+        /// <summary>Cai no meio: executa e fecha a conexão sem responder.</summary>
+        public bool Drops;
         public readonly ManualResetEventSlim Entered = new ManualResetEventSlim(false), Gate = new ManualResetEventSlim(true);
         private volatile bool _stop;
         private NamedPipeServerStream _pipe;
@@ -47,6 +52,7 @@ namespace SolidEdgeMcp.Tests
                         var m = (Dictionary<string, object>)Json.Parse(line);
                         lock (Tools) Tools.Add((string)m["tool"]);
                         if ((string)m["tool"] == "se_captura") { Entered.Set(); Gate.Wait(20000); }
+                        if (Drops && (string)m["tool"] == "se_criar_eletrodos") { Work(); break; }
                         if (!Mute) foreach (var a in Answer(m)) w.WriteLine(Json.Serialize(a));
                     }
                 }
@@ -65,14 +71,16 @@ namespace SolidEdgeMcp.Tests
             {
                 var r = R(true, "ok");
                 r["catalog"] = new Dictionary<string, object> { { "version", "teste" }, { "tools", new object[] {
-                    Spec("se_status", false), Spec("se_criar_eletrodos", true), Spec("se_captura", false), Spec("se_sem_writes", null) } } };
+                    Spec("se_status", false), Spec("se_criar_eletrodos", true), Spec("se_captura", false), Spec("se_sem_writes", null), Spec("se_com_chamar", true) } } };
                 yield return r;
             }
             else if (tool == "se_criar_eletrodos")
             {
                 if (true.Equals(m["progress"])) { var p = R(true, null); p["progress"] = "etapa 1"; yield return p; }
+                if (Mode == "escrita") Work();
                 yield return Mode == "escrita" ? R(true, "criado " + m["args"]) : R(false, "RECUSADO pelo add-in");
             }
+            else if (tool == "se_com_chamar") { Work(); yield return R(true, "ok"); }
             else if (tool == "se_captura") { var r = R(true, "tela"); r["image"] = "QUJD"; r["mime"] = "image/png"; yield return r; }
             else yield return R(false, "Ferramenta desconhecida: '" + tool + "'.");
         }
@@ -130,7 +138,7 @@ namespace SolidEdgeMcp.Tests
             using (var b = new FakeBridge())
             {
                 var t = Tools(Server(b.Name));
-                Assert.Equal(21 + 2 + 4, t.Count);
+                Assert.Equal(21 + 2 + 5, t.Count);
                 Assert.Contains("se_status", t.Keys); Assert.Contains("autoedm_se_status", t.Keys);
                 Assert.Equal(false, Json.Obj(t["se_criar_eletrodos"], "annotations")["readOnlyHint"]);
                 Assert.Equal(false, Json.Obj(t["se_sem_writes"], "annotations")["readOnlyHint"]); // ausente = escreve
@@ -205,6 +213,95 @@ namespace SolidEdgeMcp.Tests
                     { "arguments", new Dictionary<string, object>() }, { "_meta", new Dictionary<string, object> { { "progressToken", "t" } } } });
                 Assert.Equal(2, m.Count);
                 Assert.EndsWith(": etapa 1", Json.Str(Json.Obj(m[0], "params"), "message"));
+            }
+        }
+
+        // ---------------------------------------------------------------- conferência (fase 3)
+
+        private static string Check(Dictionary<string, object> r)
+        {
+            var c = Json.Arr(r, "content"); return c.Length < 2 ? null : Json.Str((Dictionary<string, object>)c.Last(), "text");
+        }
+
+        private static FakeDoc Part()
+        {
+            var doc = new FakeDoc(); var app = new FakeApp(doc);
+            ChangeCheck.AppOf = pid => pid == Process.GetCurrentProcess().Id ? app : null; // o PID é o de quem hospeda o pipe
+            return doc;
+        }
+
+        [Fact]
+        public void Escrita_do_add_in_e_conferida_num_bloco_proprio()
+        {
+            var doc = Part();
+            using (var b = new FakeBridge { Mode = "escrita", Work = doc.Hole })
+            {
+                var r = Call(Server(b.Name), "se_criar_eletrodos");
+                Assert.False(IsError(r)); Assert.Equal("criado {}", Text(r)); // o texto do add-in vai intacto
+                Assert.StartsWith("Conferência: Peça2: volume 40000 → 39214,6 mm³", Check(r)); Assert.DoesNotContain("Aviso", Check(r));
+
+                b.Work = () => doc.Add("Furo 2", 1216476311);
+                r = Call(Server(b.Name), "autoedm_chamar", new Dictionary<string, object> { { "ferramenta", "se_criar_eletrodos" } });
+                Assert.False(IsError(r)); Assert.Contains("\nAviso: Furo 2 entrou com FALHA", Check(r)); // aviso não vira erro
+            }
+        }
+
+        [Fact]
+        public void Recusa_e_conexao_perdida_tambem_sao_conferidas()
+        {
+            var doc = Part();
+            using (var b = new FakeBridge { Work = doc.Hole })
+            {
+                var r = Call(Server(b.Name), "se_criar_eletrodos");
+                Assert.True(IsError(r)); Assert.Equal("Conferência: Peça2: sem mudança no sólido nem na árvore", Check(r));
+                b.Drops = true;
+                r = Call(Server(b.Name), "se_criar_eletrodos");
+                Assert.True(IsError(r)); Assert.Contains("PODE ter sido executado", Text(r)); Assert.Contains("faces 6 → 7", Check(r));
+            }
+        }
+
+        [Fact]
+        public void Leitura_do_add_in_e_pedido_barrado_nao_tiram_foto()
+        {
+            var doc = Part();
+            using (var b = new FakeBridge { Mode = "escrita" })
+            {
+                var s = Server(b.Name);
+                Assert.Null(Check(Call(s, "autoedm_se_status")));
+                Assert.Equal(2, Json.Arr(Call(s, "se_captura"), "content").Length); // texto e imagem
+                FakeGuide.Set(GuideState.Read); Part();
+                Assert.Null(Check(Call(s, "se_criar_eletrodos")));
+                Assert.Equal(0, doc.Reads); Assert.DoesNotContain("se_criar_eletrodos", b.Tools);
+            }
+            FakeGuide.Set(GuideState.Write); Part();
+            Assert.Null(Check(Call(Server(NoPipe()), "autoedm_chamar", new Dictionary<string, object> { { "ferramenta", "se_criar_eletrodos" } })));
+        }
+
+        [Fact]
+        public void Solid_Edge_da_ponte_fora_de_alcance_sai_como_nao_medido()
+        {
+            using (var b = new FakeBridge { Mode = "escrita" })
+            {
+                ChangeCheck.AppOf = pid => null;
+                Assert.StartsWith("Conferência: não medido: sem conexão", Check(Call(Server(b.Name), "se_criar_eletrodos")));
+                ChangeCheck.AppOf = pid => throw new InvalidOperationException("quebrou");
+                var r = Call(Server(b.Name), "se_criar_eletrodos");
+                Assert.False(IsError(r)); Assert.Equal("Conferência: não medido: InvalidOperationException: quebrou", Check(r));
+                ChangeCheck.AppOf = pid => new FakeApp(null);
+                Assert.Null(Check(Call(Server(b.Name), "se_criar_eletrodos"))); // sem documento antes nem depois: nada a dizer
+            }
+        }
+
+        [Fact]
+        public void Undo_pela_chamada_livre_do_add_in_nao_acusa_perda_do_historico()
+        {
+            var doc = Part();
+            using (var b = new FakeBridge { Mode = "escrita", Work = () => doc.Undo = 0 })
+            {
+                var s = Server(b.Name);
+                Assert.DoesNotContain("Aviso", Check(Call(s, "se_com_chamar", new Dictionary<string, object> { { "caminho", "doc" }, { "membro", "Undo" } })));
+                doc.Undo = 3;
+                Assert.Contains("histórico de desfazer foi a zero", Check(Call(s, "se_com_chamar", new Dictionary<string, object> { { "caminho", "doc" }, { "membro", "Add" } })));
             }
         }
 
