@@ -170,8 +170,8 @@ real** do membro, lida do typelib.
 
 ### Conferência automática
 
-Depois de cada escrita do `se_call` e do `se_new_block` em peça ou chapa, a resposta diz o que mudou **de fato** no documento
-ativo, medido antes e depois:
+Depois de cada escrita do `se_call`, do `se_new_block` e das ferramentas de montagem, a resposta diz o que mudou **de fato** no documento
+ativo (peça, chapa ou montagem), medido antes e depois:
 
 ```json
 "conferencia": "Peça8: volume igual; faces iguais; caixa igual; features 2 → 3",
@@ -180,9 +180,21 @@ ativo, medido antes e depois:
 
 `avisos` só aparece quando há o que olhar: feature que falhou (a nova ou uma antiga que quebrou), feature sem efeito, corpo que sumiu,
 surgiu ou deixou de ser sólido, e histórico de desfazer perdido. Uma chamada que deu erro também traz a conferência, porque o SE às vezes muda o
-modelo e lança o erro. Ela só lê e nunca desfaz nada. O que não foi lido sai como `não medido`, nunca como "sem mudança"; montagem e desenho
-ainda são assim. Custa duas leituras por escrita (cerca de 20 ms cada em peça simples, 90 ms com 50 features); se duas seguidas passarem de 1 s, as próximas
+modelo e lança o erro. Ela só lê e nunca desfaz nada. O que não foi lido sai como `não medido`, nunca como "sem mudança"; desenho e
+soldagem ainda são assim. Custa duas leituras por escrita (cerca de 20 ms cada em peça simples, 90 ms com 50 features); se duas seguidas passarem de 1 s, as próximas
 daquela peça contam só corpos, faces e features.
+
+Em montagem, ela diz que peças entraram, saíram, andaram ou mudaram de situação, e quantas relações há:
+
+```json
+"conferencia": "Asm4: situação: bloco.par:3 bem definida → SOBREDEFINIDA; relações 4 → 5",
+"avisos": ["bloco.par:3 ficou SOBREDEFINIDA: há relações sobrando ou em conflito.",
+           "Relação plana entre bloco.par:3 e bloco.par:2: NÃO SATISFEITA."]
+```
+
+Avisa também de relação entre peças fixas e, no `se_relate`, `se_place_part` e `se_unground`, de peça que andou sem ser a do pedido; no `se_call`, quem
+andou aparece só na linha. Vale o primeiro nível: o que muda dentro de uma submontagem não aparece. Custa cerca de 2 ms por peça e por relação, em cada
+leitura; acima de 500, somadas, ela conta só as quantidades e diz `conferência resumida`.
 
 ## Arrays tipados e o `Interop.SolidEdge.dll`
 
@@ -285,9 +297,13 @@ Depois da revisão do código, com a versão nova instalada, no mesmo dia e com 
   a IA ainda errou o formato da folha num e disse ter conferido mais linhas do que leu no outro.
 - O botão abre a janela no documento certo em montagem e em desenho.
 
-Conferência automática, em 26/12/2026, com o exe compilado e ainda não instalado, em peças descartáveis: furo certo (ordenado e síncrono), corte no ar com falha,
+Conferência automática, em 26/12/2026, com o exe compilado, em peças descartáveis: furo certo (ordenado e síncrono), corte no ar com falha,
 ressalto suprimido que quebrou o furo dele, escala 1:1 sem efeito, erro com o modelo já alterado, histórico de desfazer zerado, base apagada e chapa. Não testado: peça grande o bastante
 para a conferência resumida, corpo separado e edição dentro da montagem (os dois primeiros, só nos testes automáticos).
+
+Conferência em montagem, na mesma data, com o exe compilado e ainda não instalado, em montagens descartáveis de um bloco repetido: mover e girar por `se_call`,
+encosto que arrasta a peça ligada, conflito, peça sobredefinida, relação entre fixas, inserir, soltar, apagar a base e erro sem mudança. Com 250 peças e 250
+fixações, cerca de 1 s por leitura, e depois a resumida. Não testado: montagem real com muitas relações, submontagem, montagem síncrona e peça trocada por outra.
 
 Não testado: liberar a escrita com a pergunta na tela (só nos testes automáticos) e login vencido na janela.
 
@@ -298,7 +314,7 @@ Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens ne
 
 ## Histórico
 
-- **Próxima versão** — conferência automática: `se_call` e `se_new_block` dizem o que mudou na peça ou chapa e avisam o que saiu errado.
+- **Próxima versão** — conferência automática: as ferramentas que alteram peça, chapa ou montagem dizem o que mudou e avisam o que saiu errado.
 - **1.6.0** (25/12/2026) — botão **Conversar** na guia MCP: janela de conversa que usa o Claude Code instalado, só com as ferramentas do Solid Edge
   e com confirmação por operação. Uma conversa por documento salvo.
 - **1.5.0** (25/12/2026) — `se_call` passa a se anunciar como escrita destrutiva (um cliente que aprova leituras sozinho a deixava
