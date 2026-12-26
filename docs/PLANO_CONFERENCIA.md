@@ -1,6 +1,6 @@
 # Plano: conferência automática depois de cada escrita
 
-> **Estado (2026-12-26):** fases 0, 1 (peça e chapa) e 2 (montagem) feitas no SE 226.00.11.04 e publicadas na 1.7.0. Fase 3 (ferramentas do AutoEDM) feita; sai na 1.8.0, ainda não publicada. Ideia vinda do [bob](https://github.com/bndrwe/bob), que devolve as medidas de cada peça a cada execução.
+> **Estado (2026-12-26):** fases 0, 1 (peça e chapa) e 2 (montagem) feitas no SE 226.00.11.04 e publicadas na 1.7.0. Fase 3 (ferramentas do AutoEDM) publicada na 1.8.0. Ideia vinda do [bob](https://github.com/bndrwe/bob), que devolve as medidas de cada peça a cada execução.
 
 ## Objetivo
 
@@ -181,7 +181,7 @@ Provada com o exe compilado e o add-in real, em documentos descartáveis; os cas
 - **Bloco à parte:** a resposta do add-in é texto, não JSON. Ela vai intacta, e a conferência sai em outro bloco.
 - **Repetição:** só a `se_contracao` repete algo, a caixa. Tirar a linha exigiria conhecer cada ferramenta; ficou. Nas de planejar, a linha confirma que nada mudou.
 - **Espera pelo documento ativo:** ao criar um eletrodo, o AutoEDM fecha a peça dele e o SE fica um instante sem documento ativo; a conferência saía `não medido` em
-  todas as criações. A foto de depois agora tenta de novo por até 2 s. Medido: 0,76 s ao criar eletrodo, 0,39 s ao fechar uma peça, nada nos outros casos. A espera não
+  todas as criações. A foto de depois agora tenta de novo por até 5 s (2 s na 1.8.0). Medido: de 0,76 a 1,24 s ao criar eletrodo, 0,39 s ao fechar uma peça, nada nos outros casos. A espera não
   conta para a conferência resumida.
 - **Porta-molde:** criado (15 arquivos) sai como uma peça nova na montagem. Na troca, as placas mudam dentro da submontagem, e a linha só diz que o interior não é medido.
 - **Sem documento antes e depois:** nada a dizer. Sem conexão passou a sair como `não medido`, também nas nativas.
