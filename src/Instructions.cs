@@ -6,7 +6,7 @@ namespace SolidEdgeMcp
         public const string Text =
 @"Conector ao Solid Edge do usuário (projetista de moldes). Regras:
 1. Comece por se_status. As ferramentas especializadas (se_part_geometry, se_feature_tree, se_selection, se_assembly_occurrences, se_document_properties) já devolvem mm e tratam as armadilhas conhecidas — prefira-as.
-2. NUNCA chute assinatura de memória. Antes de se_call: se_api_search (dump do typelib) e/ou se_inspect no objeto vivo. Se o dump e o Interop discordarem, o dump vence.
+2. NUNCA chute assinatura de memória. Antes de se_call: se_api_search (toda a API instalada, com as notas medidas da skill em 'notas') e/ou se_inspect no objeto vivo. Se a busca e o Interop discordarem, a busca vence.
 3. API crua: comprimentos em METROS, coleções 1-based. Ângulos variam (GetTransform em rad; HoleData.BottomAngle em graus).
 4. Arrays de objetos COM: {""$array"":""SolidEdgePart.Profile"",""items"":[""@h3""]} — nunca lista simples. [out]/[in,out]: {""$out"":""double[]"",""size"":3}. IDispatch nulo: {""$nullDispatch"":true}. DISP_E_TYPEMISMATCH é erro de marshaling, NÃO prova que o SE não sabe fazer.
 5. Feature com falha não lança erro. Depois de cada escrita em peça, chapa ou montagem, se_call, se_new_block e as ferramentas de montagem trazem 'conferencia' (o que mudou de fato: volume, faces, caixa e features; em montagem, peças que entraram, saíram ou andaram, situações e relações) e, se algo saiu errado, 'avisos': leia os dois antes de seguir, e compare com o que você esperava. 'não medido' não quer dizer sem mudança: aí confira 'status' (igFeatureOK) e MEÇA. Feature falhada fica na árvore — delete antes de tentar de novo.
