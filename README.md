@@ -197,6 +197,10 @@ andou aparece só na linha. Vale o primeiro nível: o que muda dentro de uma pe�
 submontagem não é medido, e a linha diz isso quando não vê mudança. Custa cerca de 2 ms por peça e por relação, em cada
 leitura; acima de 500, somadas, ela conta só as quantidades e diz `conferência resumida`.
 
+As ferramentas do AutoEDM que escrevem são conferidas do mesmo jeito (depois da 1.7.0), sem mudar nada no add-in: quem mede é este servidor, no Solid Edge que hospeda
+a ponte. O texto do add-in vai intacto e a conferência sai num bloco de texto à parte, `Conferência: …` e um `Aviso: …` por linha. Ela aparece também quando o
+add-in recusa ou a conexão cai no meio, para se saber se algo mudou.
+
 ## Arrays tipados e o `Interop.SolidEdge.dll`
 
 Para montar `Face[]`, `Profile[]` e `Body[]` (exigidos pelos `SAFEARRAY(IDispatch)`), o
@@ -307,6 +311,11 @@ encosto que arrasta a peça ligada, conflito, peça sobredefinida, relação ent
 fixações, cerca de 1 s por leitura, e depois a resumida. Em cópias de dois moldes reais: um com 19 peças e 45 relações (avançar a extração, conflito, suprimir e apagar
 relação, apagar placa; 125 ms por leitura) e um com 63 peças fixas (soltar todas; 260 ms). Um deles também como submontagem de outra montagem, e uma peça trocada por
 outra. Não testado: montagem síncrona e molde com centenas de relações.
+
+Conferência do AutoEDM, na mesma data, com o exe compilado e o add-in de 26/12/2026, em documentos descartáveis: peça nova, soma, `Undo`, erro e recusa sem mudança, troca de
+ambiente, contração (plano e aplicada), alojamento de O'ring cortado, histórico de desfazer zerado, peça inserida em montagem e desenho (`não medido`). Só nos testes
+automáticos: feature com falha, conexão perdida no meio e Solid Edge da ponte fora de alcance. Não testado: criar eletrodos, porta-molde, malha e a ponte num segundo
+Solid Edge.
 
 Não testado: liberar a escrita com a pergunta na tela (só nos testes automáticos) e login vencido na janela.
 

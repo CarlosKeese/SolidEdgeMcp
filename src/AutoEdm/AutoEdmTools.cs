@@ -154,6 +154,8 @@ namespace SolidEdgeMcp.AutoEdm
 
         private ToolResult Call(string real, Dictionary<string, object> args, Action<string> progress)
         {
+            Tools.ChangeCheck check = null;
+            ToolResult result;
             try
             {
                 // Fora do catálogo = ESCREVE: um nome desconhecido não passa por leitura.
@@ -166,12 +168,23 @@ namespace SolidEdgeMcp.AutoEdm
                             return "A ponte do AutoEDM está em outro Solid Edge (PID " + pid + "), e esta conversa é com o do PID " + Config.SePid
                                  + ". Nada foi executado. As ferramentas nativas continuam funcionando.";
                         var no = WriteGate.RemoteRefusal("a ferramenta '" + real + "' do AutoEDM", writes, pid);
+                        // Foto de antes: a trava já aceitou e o pedido ainda não saiu. Só lê, e nunca impede o pedido.
+                        if (no == null && writes) { check = new Tools.ChangeCheck(pid); check.Before(); }
                         // Mesma última linha do se_status do add-in: a barra de status (mod ponte-autoedm) lê só ela.
                         return no != null && real == "se_status" ? no + "\n\n" + OffState : no;
                     });
-                return new ToolResult { Text = r.Text ?? "(a ponte respondeu sem texto)", IsError = !r.Ok, ImageBase64 = r.ImageBase64, ImageMime = r.ImageMime };
+                result = new ToolResult { Text = r.Text ?? "(a ponte respondeu sem texto)", IsError = !r.Ok, ImageBase64 = r.ImageBase64, ImageMime = r.ImageMime };
             }
-            catch (BridgeDownException ex) { return new ToolResult { Text = ex.Message, IsError = true }; }
+            catch (BridgeDownException ex) { result = new ToolResult { Text = ex.Message, IsError = true }; }
+
+            // Também depois de erro ou de conexão perdida: o pedido pode ter sido executado.
+            var seen = check == null ? null : check.After(string.Equals(Json.Str(args, "membro"), "Undo", StringComparison.OrdinalIgnoreCase));
+            if (seen != null)
+            {
+                Log.Info(seen.AsText());
+                if (!seen.NoDocument) result.Check = seen.AsText();
+            }
+            return result;
         }
 
         private object List(Dictionary<string, object> a)
