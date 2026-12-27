@@ -83,5 +83,5 @@ O plano dizia o contrário. A `se_clearance` agora avisa na resposta, e não mar
 - **Argumentos de saída: feito e provado em 2026-12-27.** `{"$out":"dispatch"}` para `IDispatch*` (vai como `DispatchWrapper(null)`; nulo cru chega como `VT_EMPTY` e é recusado)
   e `{"$out":"string[]"}` para `SAFEARRAY(BSTR)`. Ao vivo: `DimensionTrackerEntry` devolveu a cota alterada como handle, com 40 e 41,23 mm; `GetFilesToUpdate` devolveu a montagem
   desatualizada no desenho dela, e zero no desenho de peça. `GetFilesToSave` também funciona.
-- **Versão 1.12.0 preparada** na branch `feat/saidas-1.12.0`, que sai de `feat/perfis`. O manifesto do pacote não listava `se_clearance` nem `se_screenshot`: corrigido, com teste.
+- **Versão 1.12.0 preparada** no [PR 28](https://github.com/CarlosKeese/SolidEdgeMcp/pull/28), empilhado no PR 27. O manifesto do pacote não listava `se_clearance` nem `se_screenshot`: corrigido, com teste.
 - **Falta:** `tools\atualizar-skills.ps1`, depois que os PRs da skill (9, 11, 12 e 10) entrarem na `main`; e só então empacotar e publicar.
