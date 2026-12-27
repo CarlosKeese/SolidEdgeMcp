@@ -224,13 +224,13 @@ namespace SolidEdgeMcp
                 int pid = tool.NoQueue ? 0 : (tool.Remote ? _autoEdm.HostPid : 0);
                 if (!tool.NoQueue && pid == 0) pid = SolidEdgePid();
                 if (pid != 0) turn = SeQueue.Enter(pid, name, progress, giveUp);
-                return Execute(tool, name, args, progress);
+                return Execute(tool, name, args, progress, giveUp);
             }
             catch (Com.SeToolException ex) { Log.Warn("<- " + name + " não executada: " + ex.Message); return ToolText(ex.Message, true); }
             finally { if (turn != null) turn.Dispose(); }
         }
 
-        private Dictionary<string, object> Execute(ToolDef tool, string name, Dictionary<string, object> args, Action<string> progress)
+        private Dictionary<string, object> Execute(ToolDef tool, string name, Dictionary<string, object> args, Action<string> progress, Func<bool> giveUp)
         {
             // As do AutoEDM são conferidas em AutoEdmTools.Call, pelo Solid Edge que hospeda a ponte dele.
             if (!tool.Remote && !tool.Ungated)
@@ -249,12 +249,13 @@ namespace SolidEdgeMcp
             try
             {
                 if (check != null && tool.Writes) check.Before();
-                var result = tool.ProgressHandler != null ? tool.ProgressHandler(args, progress) : tool.Handler(args);
+                var result = tool.StepHandler != null ? tool.StepHandler(args, progress, giveUp) : tool.ProgressHandler != null ? tool.ProgressHandler(args, progress) : tool.Handler(args);
                 sw.Stop();
-                AddCheck(result as Dictionary<string, object>, check, args);
                 var full = result as ToolResult;
+                AddCheck(full != null ? full.Data : result as Dictionary<string, object>, check, args);
                 if (full != null)
                 {
+                    if (full.Data != null) full.Text = Json.Serialize(Json.Sanitize(full.Data));
                     Log.Info("<- " + name + (full.IsError ? " recusou/falhou" : " ok") + " (" + sw.ElapsedMilliseconds + " ms, " + full.Text.Length + " chars)");
                     return ToolContent(full);
                 }
@@ -276,9 +277,16 @@ namespace SolidEdgeMcp
 
         private static Tools.CheckResult RunCheck(Tools.ChangeCheck check, Dictionary<string, object> args)
         {
-            var seen = check == null ? null : check.After(string.Equals(Json.Str(args, "member"), "Undo", StringComparison.OrdinalIgnoreCase));
+            var seen = check == null ? null : check.After(Undoes(args));
             if (seen != null) Log.Info(seen.AsText());
             return seen;
+        }
+
+        /// <summary>A chamada, ou uma operação do lote, é o próprio Undo.</summary>
+        private static bool Undoes(Dictionary<string, object> args)
+        {
+            return string.Equals(Json.Str(args, "member"), "Undo", StringComparison.OrdinalIgnoreCase)
+                || (Json.Arr(args, "ops") ?? new object[0]).OfType<Dictionary<string, object>>().Any(Undoes);
         }
 
         private static void AddCheck(Dictionary<string, object> result, Tools.ChangeCheck check, Dictionary<string, object> args)
@@ -339,6 +347,8 @@ namespace SolidEdgeMcp
     internal sealed class ToolResult
     {
         public string Text;
+        /// <summary>Resposta em campos, no lugar de Text: recebe a conferência e só então vira texto, sem espaços: quem a usa quer gastar pouco.</summary>
+        public Dictionary<string, object> Data;
         public bool IsError;
         public string ImageBase64;
         public string ImageMime;
@@ -366,6 +376,8 @@ namespace SolidEdgeMcp
         public bool Idempotent;
         /// <summary>Alternativa a Handler para quem relata progresso.</summary>
         public Func<Dictionary<string, object>, Action<string>, object> ProgressHandler;
+        /// <summary>Alternativa a Handler para quem executa várias etapas: relata progresso e pergunta, entre elas, se o pedido foi cancelado (a função pode ser null).</summary>
+        public Func<Dictionary<string, object>, Action<string>, Func<bool>, object> StepHandler;
         public string Name;
         public string Title;
         public string Description;

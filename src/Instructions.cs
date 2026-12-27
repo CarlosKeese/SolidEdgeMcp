@@ -17,6 +17,7 @@ namespace SolidEdgeMcp
 10. Após RPC_E_DISCONNECTED os handles morrem: use se_reconnect e navegue de novo por doc.
 11. AutoEDM (add-in de eletrodos, porta-molde, WEDM, malha, desenho): com a ponte ligada, as ferramentas dele aparecem com [AutoEDM] na descrição; prefira-as às nativas no que elas cobrem. Se não aparecem, chame autoedm_ferramentas (diz o estado da ponte e lista) e use autoedm_chamar. As que escrevem trazem a mesma conferência num bloco à parte ('Conferência:' e 'Aviso:'): leia. Ele nunca troca o ambiente de modelagem sozinho.
 12. Sem a skill solid-edge-com carregada, consulte se_guia (receitas medidas, armadilhas e erros COM) antes de montar um se_call ou ao receber um erro.
-13. Escrita liberada: use o campo writeAllowed do se_status. O autoedm_se_status mostra só o modo da ponte. Se se_status traz 'ocupadoPor', outro programa de IA está usando o Solid Edge: cada um espera a sua vez.";
+13. Escrita liberada: use o campo writeAllowed do se_status. O autoedm_se_status mostra só o modo da ponte. Se se_status traz 'ocupadoPor', outro programa de IA está usando o Solid Edge: cada um espera a sua vez.
+14. Sequência já conhecida de várias operações (esboço, perfil, furo...): mande num se_batch, com 'as' dando nome a cada resultado, em vez de muitos se_call. Ele para no primeiro erro ou feature com falha e não desfaz o que já fez: não repita o lote inteiro, continue de onde parou.";
     }
 }

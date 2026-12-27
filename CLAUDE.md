@@ -30,6 +30,8 @@ AutoEDM quando a ponte dele está ligada. Uso e ferramentas: `README.md`. Plano 
   confere o PID da janela do que recebeu.
 - **Ponte:** atende um cliente por vez. Cada pedido abre e fecha a conexão; não guardar conexão aberta.
 - **Vez entre processos:** `SeQueue` (mutex por PID do SE) envolve toda ferramenta; `NoQueue = true` só para a que não usa o SE ou só pergunta estado.
+- **Lote** (`src\Tools\BatchTool.cs`, plano em `docs/PLANO_LOTE.md`): cada operação passa por `ExploreTools.Invoke`, o mesmo miolo e a mesma trava do `se_call`; não criar outro caminho.
+  `Handles.Names` e `ArgBuilder.Strict` só valem durante o lote. Não desfaz nada sozinho. Erro que dá para ver na lista é recusado antes de executar.
 - **Conferência** (`src\Tools\ChangeCheck.cs`; montagem em `AssemblyCheck.cs`): ferramenta com `Checked = true` é fotografada antes (na escrita aceita) e depois, dentro da mesma vez. Só lê, nunca lança nem vira
   `isError`, e o que não leu é "não medido", nunca "sem mudança". A comparação não usa COM.
   Ferramenta de montagem diz em `ChangeCheck.Movers` que peças pode mover, antes de alterar. As do AutoEDM são medidas em `AutoEdmTools.Call`, no Solid Edge do PID

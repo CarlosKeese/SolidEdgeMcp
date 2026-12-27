@@ -1,0 +1,76 @@
+# Pendências do SolidEdgeMcp e das skills do Solid Edge
+
+Lista pedida pelo Carlos em 2026-12-27. Uma por vez, nesta ordem.
+
+## Regras para todas
+
+- Provar ao vivo, em documento descartável, fechado sem salvar.
+- Mostrar o resultado ao Carlos **antes** de abrir cada PR.
+- Fato medido vai para a skill certa, no repositório `E:\Code\solid-edge-skills` (nunca na cópia instalada).
+- Ao terminar um item: mudar a situação aqui e anotar o PR.
+
+| # | Item | Onde | Situação |
+|---|---|---|---|
+| 1 | Furo M8 que vira "Tr 12 x 2" | `solid-edge-skills` | causa provada; [PR 9](https://github.com/CarlosKeese/solid-edge-skills/pull/9) aberto |
+| 2 | Lote de operações | SolidEdgeMcp | feito na branch `feat/lote`; resultados em `PLANO_LOTE.md`; falta o PR |
+| 3 | Lacunas do desenho 2D | `solid-edge-skills` | a fazer |
+| 4 | Superfícies em peça real de molde | `solid-edge-skills` | a fazer (precisa do arquivo do Carlos) |
+| 5 | Folga em montagem, captura de tela, perfis de ferramentas | SolidEdgeMcp | a fazer |
+| 6 | Versão 1.12.0 e argumentos de saída do `se_call` | SolidEdgeMcp | a fazer |
+
+## 1. Furo M8
+
+`HoleDataCollection.Add` com `"M8"` devolveu "Tr 12 x 2" sem erro, e o furo saiu com Ø10. Gravar
+`ThreadDataByDescription = "M8"` depois corrigiu para Ø6,647.
+
+**Pronto quando:** a causa estiver provada e registrada em `holes-and-threads.md`, da skill `solid-edge-com`.
+
+**Causa, provada ao vivo no SE 2026 em 2026-12-27:** o `Add` não tem os parâmetros de norma, então `Standard`, `SubType` e
+`Size` ficam vazios. Em peça síncrona, o `AddSync` procura a rosca de novo, não acha a referência e cai em outra linha. M6, M8 e
+M20 viraram a mesma "Tr 12 x 2". No ordenado, o `AddFinite` cortou certo.
+
+**Saída:** `AddEx` com norma, subtipo e tamanho; ou `Add` + `ThreadDataByDescription` + repor o `BottomAngle` (que ele zera).
+
+Casos medidos: `holes-and-threads.md`, última seção (branch `fix/rosca-add-sincrono`, versão 2026.12.30).
+
+**Sobra, no AutoEDM:** o caminho reserva de `NewTappedHoleData` (`BlankModeler.cs`) usa o `Add` incompleto e só confere o
+`TreatmentType`, antes do furo. Visto no código, não provado rodando o AutoEDM. O caminho principal (`AddEx`) não tem o problema.
+
+## 2. Lote de operações
+
+Ideia de <https://github.com/bndrwe/bob>: copiar só a ideia, não integrar.
+
+Uma ferramenta que executa várias chamadas do `se_call` de uma vez, usando o resultado de uma na seguinte.
+
+- Usa a vez do Solid Edge (`SeQueue`) uma vez só.
+- Para no primeiro erro ou feature com falha.
+- Devolve uma conferência única.
+- A trava de escrita vale para **cada** operação.
+- Medir a economia de tokens.
+
+**Primeiro o plano, mostrado ao Carlos; só depois o código.**
+
+## 3. Desenho 2D
+
+Medir o que está em "Known gaps" de `drafts.md`, da skill `solid-edge-draft`:
+
+- várias folhas e impressão (`SheetSetup`, `ReplaceBackground`, `DraftPrintUtility`);
+- vistas quebrada e auxiliar (`BreakLinePairs`, `AddByAuxiliaryFold`);
+- arrumar cotas (`RetrieveDimensions`, `ArrangeDimensionsInSelectSet`);
+- tabelas livres e blocos (`Tables`, `Blocks`, `BoltHoleCircles`).
+
+## 4. Superfícies em peça real de molde
+
+Tangência da BlueSurf com faces vizinhas curvas, e costura. **Pedir o arquivo ao Carlos e trabalhar só numa cópia.**
+
+## 5. Outras ideias do bob
+
+- Aviso de folga e de "quase encosta" em montagem: ver `CheckInterference` e confirmar o que a API mede.
+- Captura de tela nativa: imagem reduzida em JPG para a IA, com a original guardada em disco.
+- Perfis para mostrar menos ferramentas (hoje são 80).
+
+## 6. SolidEdgeMcp 1.12.0
+
+- O `se_call` não montou os argumentos de saída `BSTR[]` (`GetFilesToUpdate`) e `IDispatch` (`DimensionTrackerEntry`). Resolver.
+- Atualizar as skills embutidas com `tools\atualizar-skills.ps1`.
+- Preparar a versão.

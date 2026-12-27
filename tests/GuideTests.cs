@@ -167,7 +167,7 @@ namespace SolidEdgeMcp.Tests
 
         [Theory]
         [InlineData("se_document_properties")] [InlineData("se_feature_tree")] [InlineData("se_part_geometry")] [InlineData("se_selection")]
-        [InlineData("se_assembly_occurrences")] [InlineData("se_inspect")] [InlineData("se_get")] [InlineData("se_call")] [InlineData("se_api_dump")]
+        [InlineData("se_assembly_occurrences")] [InlineData("se_inspect")] [InlineData("se_get")] [InlineData("se_call")] [InlineData("se_batch")] [InlineData("se_api_dump")]
         [InlineData("se_api_search")] [InlineData("se_hole_table")] [InlineData("se_occurrence_faces")] [InlineData("se_relations")]
         [InlineData("se_new_block")] [InlineData("se_save_copy_as")] [InlineData("se_place_part")] [InlineData("se_relate")] [InlineData("se_unground")]
         [InlineData("se_criar_eletrodos")] [InlineData("se_captura")]

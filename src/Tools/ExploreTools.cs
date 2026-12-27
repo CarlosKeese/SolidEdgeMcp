@@ -31,6 +31,7 @@ namespace SolidEdgeMcp.Tools
                 Description = "Mostra o tipo COM de um objeto ao vivo e TODOS os seus membros com assinatura completa (tipos, [out], [in,out], [opt]) e os valores das propriedades sem argumento. Coleções (Count+Item) mostram os primeiros itens. Use antes de qualquer se_call. " + PathHelp,
                 InputSchema = Schema.Object("path!", Schema.Str(PathHelp),
                                             "values", Schema.Bool("Ler valores das propriedades sem argumento (padrão true)"),
+                                            "members", Schema.Bool("Trazer as assinaturas (padrão true). false = só os valores: resposta bem menor, para reler um objeto cujo tipo você já conhece"),
                                             "filter", Schema.Str("Regex para filtrar membros pelo nome (opcional)"),
                                             "collectionPreview", Schema.Int("Quantos itens mostrar se for coleção (padrão 5)")),
                 Handler = Inspect
@@ -134,7 +135,7 @@ namespace SolidEdgeMcp.Tools
                 catch (Exception ex) { props[m.Name] = "!! " + ComErrors.Describe(ex); }
             }
             if (values) r["values"] = props;
-            r["members"] = sigs;
+            if (Json.Bool(a, "members", true)) r["members"] = sigs;
 
             // coleção?
             var count = Se.TryGet(obj, "Count");
@@ -179,21 +180,45 @@ namespace SolidEdgeMcp.Tools
             return r;
         }
 
-        private static object Call(Dictionary<string, object> a)
+        /// <summary>O que uma chamada devolveu, ainda sem virar texto.</summary>
+        internal sealed class Outcome
         {
-            var targetPath = Json.Str(a, "target");
-            var member = Json.Str(a, "member");
-            var kind = (Json.Str(a, "kind", "method") ?? "method").ToLowerInvariant();
+            public object Returned;
+            public object[] Args;
+            public bool[] ByRef;
+            public List<string> Notes = new List<string>();
+
+            public Dictionary<string, object> Outs()
+            {
+                var outs = new Dictionary<string, object>();
+                for (int i = 0; i < Args.Length; i++) if (ByRef[i]) outs[i.ToString(CultureInfo.InvariantCulture)] = Values.ToJson(Args[i]);
+                return outs;
+            }
+        }
+
+        internal static string KindOf(Dictionary<string, object> a) { return (Json.Str(a, "kind", "method") ?? "method").ToLowerInvariant(); }
+        internal static bool IsKind(string kind) { return kind == "put" || kind == "get" || kind == "method"; }
+
+        /// <summary>O que se pede à trava antes da chamada; null = a chamada só lê, pelo nome.</summary>
+        internal static string WriteReason(string kind, string member)
+        {
+            if (kind == "put") return "gravar a propriedade '" + member + "'";
+            if (kind == "method" && !ReadGuard.ReadsByName(member)) return "o método '" + member + "' (só Get*/Is*/Has*/Convert*/Find*/Item são de leitura); chamá-lo";
+            return null;
+        }
+
+        /// <summary>Uma chamada, com a trava: a mesma para o se_call e para cada operação do lote.</summary>
+        internal static Outcome Invoke(string targetPath, string member, string kind, object[] jsonArgs)
+        {
             if (string.IsNullOrEmpty(member)) throw new SeToolException("Informe 'member'.");
-
-            if (kind != "put" && kind != "get" && kind != "method") throw new SeToolException("kind deve ser method, get ou put.");
+            if (!IsKind(kind)) throw new SeToolException("kind deve ser method, get ou put.");
             // A trava vem antes de tudo, inclusive do caminho do alvo.
-            if (kind == "put") WriteGate.Demand("gravar a propriedade '" + member + "'");
-            else if (kind == "method" && !ReadGuard.ReadsByName(member)) WriteGate.Demand("o método '" + member + "' (só Get*/Is*/Has*/Convert*/Find*/Item são de leitura); chamá-lo");
+            var writes = WriteReason(kind, member);
+            if (writes != null) WriteGate.Demand(writes);
 
-            var notes = new List<string>();
-            bool[] byRef;
-            var args = ArgBuilder.Build(Json.Arr(a, "args"), out byRef, notes);
+            var o = new Outcome();
+            var notes = o.Notes;
+            var args = o.Args = ArgBuilder.Build(jsonArgs, out o.ByRef, notes);
             var target = PathResolver.Resolve(targetPath, null);
 
             BindingFlags flags = kind == "put" ? BindingFlags.SetProperty
@@ -201,11 +226,11 @@ namespace SolidEdgeMcp.Tools
                                : BindingFlags.InvokeMethod;
             if (kind == "get") ReadGuard.Check(target, member);
 
-            object ret;
             try
             {
                 Log.Info("se_call " + targetPath + "." + member + " [" + kind + "] args=" + args.Length);
-                ret = Se.Invoke(target, member, flags, args, byRef);
+                o.Returned = Se.Invoke(target, member, flags, args, o.ByRef);
+                return o;
             }
             catch (Exception ex)
             {
@@ -216,14 +241,23 @@ namespace SolidEdgeMcp.Tools
                 if (notes.Count > 0) msg += " | notas: " + string.Join("; ", notes);
                 throw new SeToolException(msg);
             }
+        }
+
+        private static object Call(Dictionary<string, object> a)
+        {
+            var targetPath = Json.Str(a, "target");
+            var member = Json.Str(a, "member");
+            var kind = KindOf(a);
+            var o = Invoke(targetPath, member, kind, Json.Arr(a, "args"));
+            var ret = o.Returned;
+            var notes = o.Notes;
 
             var r = new Dictionary<string, object>
             {
                 { "target", targetPath }, { "member", member }, { "kind", kind },
                 { "returned", Values.ToJson(ret) }
             };
-            var outs = new Dictionary<string, object>();
-            for (int i = 0; i < args.Length; i++) if (byRef[i]) outs[i.ToString(CultureInfo.InvariantCulture)] = Values.ToJson(args[i]);
+            var outs = o.Outs();
             if (outs.Count > 0) r["outArgs"] = outs;
             if (ret != null && System.Runtime.InteropServices.Marshal.IsComObject(ret))
             {
