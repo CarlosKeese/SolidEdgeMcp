@@ -7,7 +7,7 @@ Item 5 de `PENDENCIAS.md`, primeira parte. Escrito em 2026-12-27. Aprovado pelo 
 
 | Prova | Resultado |
 |---|---|
-| Folgas conhecidas (0,01 a 0,5 mm), encosto, invasão de 0,001 e 0,002 mm, peça enterrada | todas no grupo certo; 12 pares em 0,1 s; o documento salvo não ficou sujo |
+| Folgas conhecidas (0,01 a 0,5 mm), encosto, invasão de 0,001 e 0,002 mm, peça enterrada | todas no grupo certo; 12 pares em 0,1 s |
 | Peça dentro de submontagem deslocada e girada 90° | 0,3 mm e os dois pontos na posição certa |
 | Molde inteiro, 171 peças ativas em 3 níveis | 169 invasões, o mesmo total do `CheckInterference` da montagem toda; 30 quase encostos |
 | Tempo no molde inteiro | 64 s: 1 s lendo, 582 distâncias em 23 s, 389 interferências em 38 s |
@@ -20,6 +20,8 @@ Diferenças para o plano:
   submontagem: em 60 pares, 21 distâncias impossíveis; a `Reference`, nenhuma. A caixa vem da própria `SubOccurrence`.
 - **Rosca:** as opções do `CheckInterference2` não ignoraram nenhum parafuso. O grupo `possivelRosca` é um palpite pelo diâmetro (70 das 169 invasões do molde).
   Conexão NPT e furo sem rosca registrada continuam em `invade`.
+- **Marca de alterada:** a resposta traz `aviso` quando foi a medida que marcou a montagem. A `Reference` só é pedida na hora de medir o par; folga entre
+  peças do primeiro nível, sem interferência a testar, não marca nada.
 - **Tempo padrão:** 40 s, e não 20.
 
 Limite conhecido: peça com mais de um corpo não teve a folga medida (47 pares de uma placa); sai em `naoMedido`.
@@ -44,7 +46,8 @@ Limite conhecido: peça com mais de um corpo não teve a folga medida (47 pares 
 - **Submontagem:** `MinimumDistance` com a submontagem inteira dá `E_FAIL`. Com cada peça interna funciona (qual referência usar: ver o resultado).
   `CheckInterference` aceita a submontagem, e o relatório cita as peças internas.
 - **Oculta:** as duas chamadas respondem igual. **`IncludeInInterference = false`:** `CheckInterference` dá `E_FAIL`; a distância funciona.
-- **Não suja o documento** salvo.
+- **Marca a montagem como alterada** (corrigido em 2026-12-27: aqui dizia o contrário). `CheckInterference`, com ou sem invasão, e a simples leitura da
+  `SubOccurrence.Reference` põem `Dirty` em verdadeiro, sem mudar peça nem posição. `MinimumDistance` e `GetRangeBox` não. O Solid Edge recusou `Dirty = false`.
 
 | Tempo | |
 |---|---|
