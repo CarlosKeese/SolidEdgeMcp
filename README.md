@@ -96,7 +96,7 @@ powershell -ExecutionPolicy Bypass -File tools\testar-instalador.ps1  # instala 
 | `se_hole_table` | HOLES.TXT e bancos `.xlsx` de furos, com as strings exatas que a API aceita | não |
 | `se_occurrence_faces` | faces de uma ocorrência com handle, Ø, caixa e **ponto sobre a face já em coordenadas da montagem** (vértice → aresta → parâmetro u,v; `pointFrom` diz qual) | não |
 | `se_relations` | diagnóstico das relações e do status de cada ocorrência (bem definida / fixa / subdefinida / **sobredefinida**), detecta fixações automáticas | não |
-| `se_clearance` | pares de peças que **invadem**, **encostam** ou **quase encostam** (folga em mm e os dois pontos), entrando nas submontagens; parafuso em furo roscado sai à parte, e o que não foi medido é dito | não |
+| `se_clearance` | pares de peças que **invadem**, **encostam** ou **quase encostam** (folga em mm e os dois pontos), entrando nas submontagens; parafuso em furo roscado sai à parte, e o que não foi medido é dito. Não altera nada, mas o Solid Edge pode marcar a montagem como alterada; a resposta avisa | não |
 | `se_screenshot` | **imagem** da vista em peça, chapa, montagem ou desenho, sem o AutoEDM: como você a deixou, numa vista padrão enquadrada, ou um pedaço da folha em mm. Reduzida para a IA; as 50 últimas originais ficam em `%LOCALAPPDATA%\SolidEdgeMcp\capturas`. Não muda a sua vista nem marca o documento como alterado | não |
 | `se_place_part` | insere peça na montagem, posiciona e **remove a fixação automática** do `AddByFilename` | sim |
 | `se_relate` | cria encosto (`contact`), nivelamento (`flush`) ou `axial` com `NormalsAligned` e pontos corretos, e mostra se a peça andou ou girou | sim |

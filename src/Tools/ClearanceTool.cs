@@ -9,7 +9,8 @@ using SolidEdgeMcp.Com;
 namespace SolidEdgeMcp.Tools
 {
     /// <summary>
-    /// se_clearance (docs/PLANO_FOLGA.md): peças que invadem, encostam ou quase encostam na montagem ativa. Só lê.
+    /// se_clearance (docs/PLANO_FOLGA.md): peças que invadem, encostam ou quase encostam na montagem ativa. Só lê, mas o Solid Edge marca a montagem como
+    /// alterada no CheckInterference e na Reference da peça interna, e recusa Dirty = false (medido): a resposta avisa.
     /// MinimumDistance sozinho dá 0 tanto no encosto quanto na invasão, e dá folga para a peça enterrada na outra; CheckInterference sozinho
     /// não mede folga. Por isso os dois, e só nos pares cujas caixas estão perto.
     /// </summary>
@@ -23,7 +24,7 @@ namespace SolidEdgeMcp.Tools
                 Title = "Folga e interferência na montagem",
                 Description = "Mede a montagem ativa, entrando nas submontagens, e lista os pares de peças que INVADEM uma à outra e os que QUASE ENCOSTAM (folga menor que limit_mm, com o valor e os dois pontos em mm); "
                     + "os que encostam saem só como contagem. Invasão de até 0,001 mm conta como encosto (limite do Solid Edge). Parafuso no furo roscado aparece à parte, em 'possivelRosca': é só uma suposição pelo diâmetro, não prova que ele está no furo certo. "
-                    + "Leia 'naoMedido': o que está lá não foi verificado. Montagem grande: use occurrences, ou aumente max_seconds.",
+                    + "Leia 'naoMedido': o que está lá não foi verificado. Montagem grande: use occurrences, ou aumente max_seconds. Não altera nada, mas o Solid Edge pode marcar a montagem como alterada: se vier 'aviso', diga ao usuário.",
                 InputSchema = Schema.Object("limit_mm", Schema.Num("Folga abaixo disto é listada (padrão 0,5)"),
                                             "occurrences", Schema.Arr("Só os pares que envolvem estas ocorrências: nome (\"201.par:1\"), caminho (\"100.asm:1/201.par:1\"), handle ou índice de primeiro nível. Submontagem vale por todas as peças dela"),
                                             "touching", Schema.Bool("Listar também os pares que encostam (padrão false)"),
@@ -41,6 +42,7 @@ namespace SolidEdgeMcp.Tools
             if (seconds < 1 || seconds > 300) throw new SeToolException("max_seconds deve estar entre 1 e 300.");
             if (max < 1) throw new SeToolException("max deve ser pelo menos 1.");
             var doc = AssemblyTools.ActiveAssembly();
+            var before = Dirty(doc);
             var watch = Stopwatch.StartNew();
 
             var leaves = new List<Leaf>();
@@ -64,8 +66,21 @@ namespace SolidEdgeMcp.Tools
             scan.Run(leaves, chosen);
             Log.Info("se_clearance: leitura " + reading + " ms; " + fars + " distâncias em " + far.ElapsedMilliseconds + " ms; " + hits + " interferências em " + hit.ElapsedMilliseconds + " ms");
             var r = scan.Report(max, Json.Bool(a, "touching", false));
+            var mark = MarkNote(before, Dirty(doc));
+            if (mark != null) r["aviso"] = mark;
             r["segundos"] = Math.Round(watch.Elapsed.TotalSeconds, 1);
             return r;
+        }
+
+        private static bool? Dirty(object doc) { return Se.TryGet(doc, "Dirty") as bool?; }
+
+        /// <summary>Só quando foi a medida que marcou. Não lido também avisa: não saber não é "não marcou".</summary>
+        internal static string MarkNote(bool? before, bool? after)
+        {
+            if (before == true || after == false) return null;
+            if (before == false && after == true)
+                return "A medida marcou a montagem como alterada, sem mudar peça nem posição: o Solid Edge vai perguntar se quer salvar ao fechar. Se não havia outra alteração, pode responder não.";
+            return "Não deu para ler se a medida marcou a montagem como alterada: o Solid Edge pode perguntar se quer salvar ao fechar.";
         }
 
         // ------------------------------------------------------------------ leitura
@@ -82,8 +97,6 @@ namespace SolidEdgeMcp.Tools
             list.Add(leaf);
             try
             {
-                // Peça interna: só a Reference guarda a posição na montagem de cima. ThisAsOccurrence responde na da submontagem (medido).
-                leaf.Com = inside ? Se.Get(o, "Reference") : o;
                 var args = new object[] { new double[3], new double[3] };
                 Se.Invoke(o, "GetRangeBox", BindingFlags.InvokeMethod, args, new[] { true, true });
                 double[] lo = Se.ToDoubles(args[0]), hi = Se.ToDoubles(args[1]);
@@ -137,8 +150,14 @@ namespace SolidEdgeMcp.Tools
     internal sealed class Leaf
     {
         public string Path;
-        /// <summary>Com: o que as medidas recebem. Source: a própria ocorrência ou subocorrência.</summary>
-        public object Com, Source;
+        /// <summary>A própria ocorrência ou subocorrência.</summary>
+        public object Source;
+        private object _com;
+        /// <summary>
+        /// O que as medidas recebem. Peça interna: só a Reference guarda a posição na montagem de cima; ThisAsOccurrence responde na da submontagem (medido).
+        /// Pedida só na hora de medir, porque marca a montagem como alterada.
+        /// </summary>
+        public object Com { get { return _com ?? (_com = Inside ? Se.Get(Source, "Reference") : Source); } }
         public bool Inside, Inactive;
         /// <summary>Mínimo e máximo na montagem ativa, em mm; null = não lida.</summary>
         public double[] Box;

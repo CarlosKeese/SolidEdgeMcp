@@ -134,6 +134,14 @@ namespace SolidEdgeMcp.Tests
         }
 
         [Fact]
+        public void Avisa_so_quando_foi_a_medida_que_marcou_a_montagem()
+        {
+            Assert.Null(ClearanceTool.MarkNote(false, false)); Assert.Null(ClearanceTool.MarkNote(true, true)); Assert.Null(ClearanceTool.MarkNote(null, false));
+            Assert.Contains("marcou a montagem", ClearanceTool.MarkNote(false, true));
+            foreach (var n in new[] { ClearanceTool.MarkNote(null, true), ClearanceTool.MarkNote(false, null), ClearanceTool.MarkNote(null, null) }) Assert.StartsWith("Não deu para ler", n);
+        }
+
+        [Fact]
         public void E_so_leitura_e_espera_a_vez()
         {
             var t = Registry.All().Single(x => x.Name == "se_clearance");
