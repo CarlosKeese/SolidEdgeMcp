@@ -12,11 +12,11 @@ Lista pedida pelo Carlos em 2026-12-27. Uma por vez, nesta ordem.
 | # | Item | Onde | Situação |
 |---|---|---|---|
 | 1 | Furo M8 que vira "Tr 12 x 2" | `solid-edge-skills` | feito; [PR 9](https://github.com/CarlosKeese/solid-edge-skills/pull/9) integrado |
-| 2 | Lote de operações | SolidEdgeMcp | feito; [PR 24](https://github.com/CarlosKeese/SolidEdgeMcp/pull/24) aberto; resultados em `PLANO_LOTE.md` |
+| 2 | Lote de operações | SolidEdgeMcp | feito; [PR 24](https://github.com/CarlosKeese/SolidEdgeMcp/pull/24) integrado; resultados em `PLANO_LOTE.md` |
 | 3 | Lacunas do desenho 2D | `solid-edge-skills` | feito; [PR 10](https://github.com/CarlosKeese/solid-edge-skills/pull/10) integrado |
 | 4 | Superfícies em peça real de molde | `solid-edge-skills` | feito; [PR 11](https://github.com/CarlosKeese/solid-edge-skills/pull/11) integrado |
-| 5 | Folga em montagem, captura de tela, perfis de ferramentas | SolidEdgeMcp | feito; PRs 25, 26 e 27 abertos; medidas na skill, [PR 12](https://github.com/CarlosKeese/solid-edge-skills/pull/12) integrado |
-| 6 | Versão 1.12.0 e argumentos de saída do `se_call` | SolidEdgeMcp | feito; [PR 28](https://github.com/CarlosKeese/SolidEdgeMcp/pull/28) aberto |
+| 5 | Folga em montagem, captura de tela, perfis de ferramentas | SolidEdgeMcp | feito; PRs 25, 26 e 27 integrados; medidas na skill, [PR 12](https://github.com/CarlosKeese/solid-edge-skills/pull/12) integrado |
+| 6 | Versão 1.12.0 e argumentos de saída do `se_call` | SolidEdgeMcp | feito; [PR 28](https://github.com/CarlosKeese/SolidEdgeMcp/pull/28) integrado e [versão publicada](https://github.com/CarlosKeese/SolidEdgeMcp/releases/tag/v1.12.0) |
 
 ## 1. Furo M8
 
@@ -69,9 +69,9 @@ Tangência da BlueSurf com faces vizinhas curvas, e costura. **Pedir o arquivo a
 
 ## 5. Outras ideias do bob
 
-- Aviso de folga e de "quase encosta" em montagem: `se_clearance` feita e provada em 2026-12-27 (`PLANO_FOLGA.md`), [PR 25](https://github.com/CarlosKeese/SolidEdgeMcp/pull/25) aberto, empilhado no PR 24: integrar o 24 primeiro. Falta passar as medidas de `CheckInterference` para a skill `solid-edge-com`.
-- Captura de tela nativa: `se_screenshot` feita e provada em 2026-12-27 (`PLANO_CAPTURA.md`), [PR 26](https://github.com/CarlosKeese/SolidEdgeMcp/pull/26) aberto, empilhado no PR 25: integrar o 24 e o 25 primeiro. Falta passar as medidas da captura para a skill `solid-edge-com`.
-- Perfis para mostrar menos ferramentas (são 83 com a ponte do AutoEDM): feito e provado em 2026-12-27 (`PLANO_PERFIS.md`), [PR 27](https://github.com/CarlosKeese/SolidEdgeMcp/pull/27) aberto, empilhado no PR 26: a janela Conversar busca a ferramenta quando precisa, e os outros programas têm a lista curta.
+- Aviso de folga e de "quase encosta" em montagem: `se_clearance` feita e provada em 2026-12-27 (`PLANO_FOLGA.md`), [PR 25](https://github.com/CarlosKeese/SolidEdgeMcp/pull/25) integrado. Medidas na skill (PR 12).
+- Captura de tela nativa: `se_screenshot` feita e provada em 2026-12-27 (`PLANO_CAPTURA.md`), [PR 26](https://github.com/CarlosKeese/SolidEdgeMcp/pull/26) integrado. Medidas na skill (PR 12).
+- Perfis para mostrar menos ferramentas (são 83 com a ponte do AutoEDM): feito e provado em 2026-12-27 (`PLANO_PERFIS.md`), [PR 27](https://github.com/CarlosKeese/SolidEdgeMcp/pull/27) integrado: a janela Conversar busca a ferramenta quando precisa, e os outros programas têm a lista curta.
 
 **Medidas na skill `solid-edge-com` (2026.12.32):** escritas e rodadas em 2026-12-27, [PR 12](https://github.com/CarlosKeese/solid-edge-skills/pull/12) integrado no mesmo dia.
 
@@ -83,6 +83,7 @@ O plano dizia o contrário. A `se_clearance` agora avisa na resposta, e não mar
 - **Argumentos de saída: feito e provado em 2026-12-27.** `{"$out":"dispatch"}` para `IDispatch*` (vai como `DispatchWrapper(null)`; nulo cru chega como `VT_EMPTY` e é recusado)
   e `{"$out":"string[]"}` para `SAFEARRAY(BSTR)`. Ao vivo: `DimensionTrackerEntry` devolveu a cota alterada como handle, com 40 e 41,23 mm; `GetFilesToUpdate` devolveu a montagem
   desatualizada no desenho dela, e zero no desenho de peça. `GetFilesToSave` também funciona.
-- **Versão 1.12.0 preparada** no [PR 28](https://github.com/CarlosKeese/SolidEdgeMcp/pull/28), empilhado no PR 27. O manifesto do pacote não listava `se_clearance` nem `se_screenshot`: corrigido, com teste.
+- **Versão 1.12.0 preparada** no [PR 28](https://github.com/CarlosKeese/SolidEdgeMcp/pull/28). O manifesto do pacote não listava `se_clearance` nem `se_screenshot`: corrigido, com teste.
 - **Skills embutidas:** atualizadas em 2026-12-27 com a `main` do solid-edge-skills (681873b). Pacote refeito; 383 testes e o do instalador passaram.
-- **Falta:** integrar os PRs 24, 25, 26, 27 e 28, nesta ordem, publicar a versão e testar a janela Conversar aberta pela guia.
+- **Publicada em 2026-12-27:** PRs 24 a 28 integrados e [v1.12.0](https://github.com/CarlosKeese/SolidEdgeMcp/releases/tag/v1.12.0) no GitHub.
+- **Instalada e testada pelo Carlos em 2026-12-27:** a janela Conversar funcionou aberta pela guia. Nada pendente nesta lista.
