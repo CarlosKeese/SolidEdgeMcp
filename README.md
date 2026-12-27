@@ -168,6 +168,7 @@ Cada item de `args` pode ser:
 | `{"$list":[0,{"$doubleArray":[0.01,0]},"@h3"]}` | `SAFEARRAY(VARIANT)`: lista mista, cada item em qualquer forma desta tabela menos `$out` e `$ref` (origens do loft) |
 | `{"$doubleArray":[0,0,0]}`, `{"$intArray":[1,2]}` | `SAFEARRAY(double)`, `SAFEARRAY(int)` |
 | `{"$out":"double[]","size":3}` | `[out]`/`[in,out]` by-ref; o valor volta em `outArgs` |
+| `{"$out":"dispatch"}` · `{"$out":"string[]"}` | saída `IDispatch*` (volta como handle) · saída `SAFEARRAY(BSTR)` (lista de textos). `"object"` é só para `VARIANT*` |
 | `{"$int":2}`, `{"$double":1}` | força o tipo |
 
 Se o retorno tiver `.Status`, o resultado diz `igFeatureOK` ou `igFeatureFailed`, porque o SE
@@ -370,8 +371,9 @@ Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens ne
 
 ## Histórico
 
-- **1.12.0** (em preparação) — `se_batch` executa várias operações numa chamada só, o resultado de uma servindo à seguinte, e para no primeiro erro ou feature com falha.
-  O `se_inspect` ganhou `members: false`, que traz só os valores.
+- **1.12.0** (27/12/2026) — três ferramentas novas: `se_batch` (várias operações numa chamada só, o resultado de uma servindo à seguinte, parando no primeiro erro ou feature com falha),
+  `se_clearance` (peças que invadem, encostam ou quase encostam) e `se_screenshot` (imagem da vista, sem o AutoEDM). A janela Conversar carrega cada ferramenta só quando usa, e os
+  outros programas têm a "Lista curta de ferramentas". O `se_call` recebe objetos COM e listas de textos de saída (`{"$out":"dispatch"}`, `{"$out":"string[]"}`). O `se_inspect` ganhou `members: false`, que traz só os valores.
 - **1.11.0** (26/12/2026) — o `se_call` monta listas com objetos de tipos diferentes e nulos (`$dispatch`) e listas mistas (`$list`), que as superfícies por loft e BlueSurf exigem.
   Um item errado é recusado com explicação, antes de chegar ao Solid Edge. O `se_guia` traz as receitas medidas de superfície regrada, varrida, loft e BlueSurf.
 - **1.10.0** (26/12/2026) — a conferência mede também superfícies e corpos de construção (faces, área, caixa e se fecharam em sólido), avisa quando uma superfície não chegou a

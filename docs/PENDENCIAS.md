@@ -16,7 +16,7 @@ Lista pedida pelo Carlos em 2026-12-27. Uma por vez, nesta ordem.
 | 3 | Lacunas do desenho 2D | `solid-edge-skills` | a fazer |
 | 4 | Superfícies em peça real de molde | `solid-edge-skills` | a fazer (precisa do arquivo do Carlos) |
 | 5 | Folga em montagem, captura de tela, perfis de ferramentas | SolidEdgeMcp | a fazer |
-| 6 | Versão 1.12.0 e argumentos de saída do `se_call` | SolidEdgeMcp | a fazer |
+| 6 | Versão 1.12.0 e argumentos de saída do `se_call` | SolidEdgeMcp | faltam só as skills embutidas |
 
 ## 1. Furo M8
 
@@ -80,6 +80,8 @@ O plano dizia o contrário. A `se_clearance` agora avisa na resposta, e não mar
 
 ## 6. SolidEdgeMcp 1.12.0
 
-- O `se_call` não montou os argumentos de saída `BSTR[]` (`GetFilesToUpdate`) e `IDispatch` (`DimensionTrackerEntry`). Resolver.
-- Atualizar as skills embutidas com `tools\atualizar-skills.ps1`.
-- Preparar a versão.
+- **Argumentos de saída: feito e provado em 2026-12-27.** `{"$out":"dispatch"}` para `IDispatch*` (vai como `DispatchWrapper(null)`; nulo cru chega como `VT_EMPTY` e é recusado)
+  e `{"$out":"string[]"}` para `SAFEARRAY(BSTR)`. Ao vivo: `DimensionTrackerEntry` devolveu a cota alterada como handle, com 40 e 41,23 mm; `GetFilesToUpdate` devolveu a montagem
+  desatualizada no desenho dela, e zero no desenho de peça. `GetFilesToSave` também funciona.
+- **Versão 1.12.0 preparada** na branch `feat/saidas-1.12.0`, que sai de `feat/perfis`. O manifesto do pacote não listava `se_clearance` nem `se_screenshot`: corrigido, com teste.
+- **Falta:** `tools\atualizar-skills.ps1`, depois que os PRs da skill (9, 11, 12 e 10) entrarem na `main`; e só então empacotar e publicar.
