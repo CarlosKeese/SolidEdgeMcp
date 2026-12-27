@@ -24,7 +24,7 @@ Não use com peça de cliente que tenha acordo de sigilo que proíba isso.
 
 A IA só recebe as ferramentas do Solid Edge: não abre terminal, não mexe em arquivos e não navega na internet. Toda operação que altera pede a sua confirmação aqui, mesmo com a escrita liberada na guia MCP.";
 
-        private const string CaptureTool = "se_captura";
+        private const string CaptureTool = "se_screenshot";
         private readonly ISolidEdge _se;
         private readonly ConversationStore _store;
         private readonly ToolPolicy _policy;
