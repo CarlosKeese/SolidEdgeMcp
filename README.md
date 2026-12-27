@@ -374,6 +374,7 @@ Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens ne
 - **1.12.0** (27/12/2026) — três ferramentas novas: `se_batch` (várias operações numa chamada só, o resultado de uma servindo à seguinte, parando no primeiro erro ou feature com falha),
   `se_clearance` (peças que invadem, encostam ou quase encostam) e `se_screenshot` (imagem da vista, sem o AutoEDM). A janela Conversar carrega cada ferramenta só quando usa, e os
   outros programas têm a "Lista curta de ferramentas". O `se_call` recebe objetos COM e listas de textos de saída (`{"$out":"dispatch"}`, `{"$out":"string[]"}`). O `se_inspect` ganhou `members: false`, que traz só os valores.
+  O `se_guia` traz as medidas novas: rosca que saía errada, desenho 2D, BlueSurf e costura em peça real, folga e captura.
 - **1.11.0** (26/12/2026) — o `se_call` monta listas com objetos de tipos diferentes e nulos (`$dispatch`) e listas mistas (`$list`), que as superfícies por loft e BlueSurf exigem.
   Um item errado é recusado com explicação, antes de chegar ao Solid Edge. O `se_guia` traz as receitas medidas de superfície regrada, varrida, loft e BlueSurf.
 - **1.10.0** (26/12/2026) — a conferência mede também superfícies e corpos de construção (faces, área, caixa e se fecharam em sólido), avisa quando uma superfície não chegou a

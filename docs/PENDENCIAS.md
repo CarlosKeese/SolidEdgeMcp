@@ -11,12 +11,12 @@ Lista pedida pelo Carlos em 2026-12-27. Uma por vez, nesta ordem.
 
 | # | Item | Onde | Situação |
 |---|---|---|---|
-| 1 | Furo M8 que vira "Tr 12 x 2" | `solid-edge-skills` | causa provada; [PR 9](https://github.com/CarlosKeese/solid-edge-skills/pull/9) aberto |
+| 1 | Furo M8 que vira "Tr 12 x 2" | `solid-edge-skills` | feito; [PR 9](https://github.com/CarlosKeese/solid-edge-skills/pull/9) integrado |
 | 2 | Lote de operações | SolidEdgeMcp | feito; [PR 24](https://github.com/CarlosKeese/SolidEdgeMcp/pull/24) aberto; resultados em `PLANO_LOTE.md` |
-| 3 | Lacunas do desenho 2D | `solid-edge-skills` | a fazer |
-| 4 | Superfícies em peça real de molde | `solid-edge-skills` | a fazer (precisa do arquivo do Carlos) |
-| 5 | Folga em montagem, captura de tela, perfis de ferramentas | SolidEdgeMcp | a fazer |
-| 6 | Versão 1.12.0 e argumentos de saída do `se_call` | SolidEdgeMcp | faltam só as skills embutidas |
+| 3 | Lacunas do desenho 2D | `solid-edge-skills` | feito; [PR 10](https://github.com/CarlosKeese/solid-edge-skills/pull/10) integrado |
+| 4 | Superfícies em peça real de molde | `solid-edge-skills` | feito; [PR 11](https://github.com/CarlosKeese/solid-edge-skills/pull/11) integrado |
+| 5 | Folga em montagem, captura de tela, perfis de ferramentas | SolidEdgeMcp | feito; PRs 25, 26 e 27 abertos; medidas na skill, [PR 12](https://github.com/CarlosKeese/solid-edge-skills/pull/12) integrado |
+| 6 | Versão 1.12.0 e argumentos de saída do `se_call` | SolidEdgeMcp | feito; [PR 28](https://github.com/CarlosKeese/SolidEdgeMcp/pull/28) aberto |
 
 ## 1. Furo M8
 
@@ -52,7 +52,7 @@ Uma ferramenta que executa várias chamadas do `se_call` de uma vez, usando o re
 
 ## 3. Desenho 2D
 
-**Situação (2026-12-27):** medido ao vivo e escrito na skill; [PR 10 do solid-edge-skills](https://github.com/CarlosKeese/solid-edge-skills/pull/10) aberto, espera o merge do Carlos.
+**Situação (2026-12-27):** medido ao vivo e escrito na skill; [PR 10 do solid-edge-skills](https://github.com/CarlosKeese/solid-edge-skills/pull/10) integrado em 2026-12-27.
 
 Medir o que está em "Known gaps" de `drafts.md`, da skill `solid-edge-draft`:
 
@@ -63,7 +63,7 @@ Medir o que está em "Known gaps" de `drafts.md`, da skill `solid-edge-draft`:
 
 ## 4. Superfícies em peça real de molde
 
-**Situação (2026-12-27):** medido em cópia de peça real e escrito na skill, [PR 11 do solid-edge-skills](https://github.com/CarlosKeese/solid-edge-skills/pull/11) aberto, empilhado no PR 9: integrar o 9 primeiro.
+**Situação (2026-12-27):** medido em cópia de peça real e escrito na skill, [PR 11 do solid-edge-skills](https://github.com/CarlosKeese/solid-edge-skills/pull/11) integrado em 2026-12-27.
 
 Tangência da BlueSurf com faces vizinhas curvas, e costura. **Pedir o arquivo ao Carlos e trabalhar só numa cópia.**
 
@@ -73,7 +73,7 @@ Tangência da BlueSurf com faces vizinhas curvas, e costura. **Pedir o arquivo a
 - Captura de tela nativa: `se_screenshot` feita e provada em 2026-12-27 (`PLANO_CAPTURA.md`), [PR 26](https://github.com/CarlosKeese/SolidEdgeMcp/pull/26) aberto, empilhado no PR 25: integrar o 24 e o 25 primeiro. Falta passar as medidas da captura para a skill `solid-edge-com`.
 - Perfis para mostrar menos ferramentas (são 83 com a ponte do AutoEDM): feito e provado em 2026-12-27 (`PLANO_PERFIS.md`), [PR 27](https://github.com/CarlosKeese/SolidEdgeMcp/pull/27) aberto, empilhado no PR 26: a janela Conversar busca a ferramenta quando precisa, e os outros programas têm a lista curta.
 
-**Medidas na skill `solid-edge-com` (2026.12.32):** escritas e rodadas em 2026-12-27, [PR 12](https://github.com/CarlosKeese/solid-edge-skills/pull/12) aberto, empilhado no PR 11 do solid-edge-skills.
+**Medidas na skill `solid-edge-com` (2026.12.32):** escritas e rodadas em 2026-12-27, [PR 12](https://github.com/CarlosKeese/solid-edge-skills/pull/12) integrado no mesmo dia.
 
 **Corrigido no PR 25:** `CheckInterference` e a leitura da `SubOccurrence.Reference` marcam a montagem como alterada, sem mudar peça nem posição, e o Solid Edge recusou `Dirty = false`.
 O plano dizia o contrário. A `se_clearance` agora avisa na resposta, e não marca nada quando só mede folga entre peças do primeiro nível. Os PRs 26 e 27 já levam a correção.
@@ -84,4 +84,5 @@ O plano dizia o contrário. A `se_clearance` agora avisa na resposta, e não mar
   e `{"$out":"string[]"}` para `SAFEARRAY(BSTR)`. Ao vivo: `DimensionTrackerEntry` devolveu a cota alterada como handle, com 40 e 41,23 mm; `GetFilesToUpdate` devolveu a montagem
   desatualizada no desenho dela, e zero no desenho de peça. `GetFilesToSave` também funciona.
 - **Versão 1.12.0 preparada** no [PR 28](https://github.com/CarlosKeese/SolidEdgeMcp/pull/28), empilhado no PR 27. O manifesto do pacote não listava `se_clearance` nem `se_screenshot`: corrigido, com teste.
-- **Falta:** `tools\atualizar-skills.ps1`, depois que os PRs da skill (9, 11, 12 e 10) entrarem na `main`; e só então empacotar e publicar.
+- **Skills embutidas:** atualizadas em 2026-12-27 com a `main` do solid-edge-skills (681873b). Pacote refeito; 383 testes e o do instalador passaram.
+- **Falta:** integrar os PRs 24, 25, 26, 27 e 28, nesta ordem, publicar a versão e testar a janela Conversar aberta pela guia.
