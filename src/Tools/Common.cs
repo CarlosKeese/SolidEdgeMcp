@@ -14,6 +14,7 @@ namespace SolidEdgeMcp.Tools
                 .Concat(ExploreTools.Defs())
                 .Concat(BatchTool.Defs())
                 .Concat(AssemblyTools.Defs())
+                .Concat(ClearanceTool.Defs())
                 .Concat(WriteTools.Defs())
                 .Concat(SkillGuide.Defs());
         }

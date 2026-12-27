@@ -36,6 +36,8 @@ AutoEDM quando a ponte dele está ligada. Uso e ferramentas: `README.md`. Plano 
   `isError`, e o que não leu é "não medido", nunca "sem mudança". A comparação não usa COM.
   Ferramenta de montagem diz em `ChangeCheck.Movers` que peças pode mover, antes de alterar. As do AutoEDM são medidas em `AutoEdmTools.Call`, no Solid Edge do PID
   que hospeda a ponte (`ChangeCheck(pid)`), e saem num bloco próprio: o texto do add-in não se altera. Plano e fases: `docs/PLANO_CONFERENCIA.md`.
+- **Folga** (`src\Tools\ClearanceTool.cs`, plano em `docs/PLANO_FOLGA.md`): só lê e não ativa peça nenhuma, mas o Solid Edge marca a montagem como alterada e não deixa desfazer: a resposta traz `aviso`. `MinimumDistance` e `CheckInterference` sempre juntos: cada um sozinho engana.
+  Peça de submontagem vai pela `SubOccurrence.Reference`; `ThisAsOccurrence` perde a posição. A classificação (`ClearanceScan`) não usa COM. O que não se mediu sai em `naoMedido`.
 - **Configurar IA** (`src\Setup`): janela do próprio exe (`--configurar`), em processo à parte; só o clique do usuário a abre e nenhuma ferramenta chega nela.
   Muda só a entrada `solid-edge` e recusa o arquivo que não entende. O `~/.claude.json` só se altera pelo comando `claude mcp`. Teste nunca usa arquivo real.
 - **Conversar** (`chat\`, WPF/MVVM em net48, C# atual, sem NuGet, fora do `build.cmd`): processo à parte aberto pela guia com `--se-pid`, cliente do servidor instalado ao lado. O motor

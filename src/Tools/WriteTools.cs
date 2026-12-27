@@ -143,7 +143,7 @@ namespace SolidEdgeMcp.Tools
             };
         }
 
-        private static object MakeTypedArray(string typeName, object item, List<string> notes)
+        internal static object MakeTypedArray(string typeName, object item, List<string> notes)
         {
             var t = InteropTypes.Resolve(typeName);
             if (t != null)

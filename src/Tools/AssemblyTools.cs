@@ -96,14 +96,14 @@ namespace SolidEdgeMcp.Tools
 
         // ------------------------------------------------------------------ helpers
 
-        private static object ActiveAssembly()
+        internal static object ActiveAssembly()
         {
             var doc = Se.ActiveDocument();
             if (!Seh.IsAssembly(doc)) throw new SeToolException("O documento ativo não é uma montagem (" + Seh.DocKind(doc) + ").");
             return doc;
         }
 
-        private static object ResolveOcc(object asm, string spec)
+        internal static object ResolveOcc(object asm, string spec)
         {
             if (string.IsNullOrWhiteSpace(spec)) throw new SeToolException("Ocorrência não informada.");
             spec = spec.Trim();
