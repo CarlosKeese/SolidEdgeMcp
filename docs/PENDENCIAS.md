@@ -70,7 +70,7 @@ Tangência da BlueSurf com faces vizinhas curvas, e costura. **Pedir o arquivo a
 ## 5. Outras ideias do bob
 
 - Aviso de folga e de "quase encosta" em montagem: `se_clearance` feita e provada em 2026-12-27 (`PLANO_FOLGA.md`), [PR 25](https://github.com/CarlosKeese/SolidEdgeMcp/pull/25) aberto, empilhado no PR 24: integrar o 24 primeiro. Falta passar as medidas de `CheckInterference` para a skill `solid-edge-com`.
-- Captura de tela nativa: `se_screenshot` feita e provada em 2026-12-27 (`PLANO_CAPTURA.md`), na branch `feat/captura`, que sai de `feat/folga`. Falta passar as medidas da captura para a skill `solid-edge-com`.
+- Captura de tela nativa: `se_screenshot` feita e provada em 2026-12-27 (`PLANO_CAPTURA.md`), [PR 26](https://github.com/CarlosKeese/SolidEdgeMcp/pull/26) aberto, empilhado no PR 25: integrar o 24 e o 25 primeiro. Falta passar as medidas da captura para a skill `solid-edge-com`.
 - Perfis para mostrar menos ferramentas (hoje são 82).
 
 ## 6. SolidEdgeMcp 1.12.0
