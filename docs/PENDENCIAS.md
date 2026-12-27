@@ -86,4 +86,4 @@ O plano dizia o contrário. A `se_clearance` agora avisa na resposta, e não mar
 - **Versão 1.12.0 preparada** no [PR 28](https://github.com/CarlosKeese/SolidEdgeMcp/pull/28). O manifesto do pacote não listava `se_clearance` nem `se_screenshot`: corrigido, com teste.
 - **Skills embutidas:** atualizadas em 2026-12-27 com a `main` do solid-edge-skills (681873b). Pacote refeito; 383 testes e o do instalador passaram.
 - **Publicada em 2026-12-27:** PRs 24 a 28 integrados e [v1.12.0](https://github.com/CarlosKeese/SolidEdgeMcp/releases/tag/v1.12.0) no GitHub.
-- **Falta:** instalar e testar a janela Conversar aberta pela guia (depende do Carlos).
+- **Instalada e testada pelo Carlos em 2026-12-27:** a janela Conversar funcionou aberta pela guia. Nada pendente nesta lista.
