@@ -52,6 +52,8 @@ Uma ferramenta que executa várias chamadas do `se_call` de uma vez, usando o re
 
 ## 3. Desenho 2D
 
+**Situação (2026-12-27):** medido ao vivo e escrito na skill; [PR 10 do solid-edge-skills](https://github.com/CarlosKeese/solid-edge-skills/pull/10) aberto, espera o merge do Carlos.
+
 Medir o que está em "Known gaps" de `drafts.md`, da skill `solid-edge-draft`:
 
 - várias folhas e impressão (`SheetSetup`, `ReplaceBackground`, `DraftPrintUtility`);
