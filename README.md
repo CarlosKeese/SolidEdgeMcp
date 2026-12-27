@@ -161,7 +161,9 @@ Cada item de `args` pode ser:
 | `{"$missing":true}` | parâmetro `[opt]` omitido |
 | `{"$nullDispatch":true}` | IDispatch nulo (um `null` cru dá `DISP_E_TYPEMISMATCH`) |
 | `{"$array":"SolidEdgePart.Profile","items":["@h3"]}` | `SAFEARRAY(IDispatch)` **tipado** |
-| `{"$doubleArray":[0,0,0]}` | `SAFEARRAY(double)` |
+| `{"$dispatch":["@h3",null]}` | `SAFEARRAY(IDispatch)` sem tipo, para objetos de tipos diferentes ou nulos (seções e origens da `BlueSurfs.Add`) |
+| `{"$list":[0,{"$doubleArray":[0.01,0]},"@h3"]}` | `SAFEARRAY(VARIANT)`: lista mista, cada item em qualquer forma desta tabela menos `$out` e `$ref` (origens do loft) |
+| `{"$doubleArray":[0,0,0]}`, `{"$intArray":[1,2]}` | `SAFEARRAY(double)`, `SAFEARRAY(int)` |
 | `{"$out":"double[]","size":3}` | `[out]`/`[in,out]` by-ref; o valor volta em `outArgs` |
 | `{"$int":2}`, `{"$double":1}` | força o tipo |
 
@@ -339,6 +341,8 @@ Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens ne
 
 ## Histórico
 
+- **1.11.0** (26/12/2026) — o `se_call` monta listas com objetos de tipos diferentes e nulos (`$dispatch`) e listas mistas (`$list`), que as superfícies por loft e BlueSurf exigem.
+  Um item errado é recusado com explicação, antes de chegar ao Solid Edge. O `se_guia` traz as receitas medidas de superfície regrada, varrida, loft e BlueSurf.
 - **1.10.0** (26/12/2026) — a conferência mede também superfícies e corpos de construção (faces, área, caixa e se fecharam em sólido), avisa quando uma superfície não chegou a
   ser criada e não acusa mais de "sem efeito" a cópia de superfície em peça síncrona. `se_api_search` funciona com o Solid Edge fechado. Um erro COM não aparece mais com a mensagem de outro anterior.
 - **1.9.0** (26/12/2026) — `se_api_search` procura em toda a API do Solid Edge instalado, e não só no que o documento aberto alcança; cada resultado traz a

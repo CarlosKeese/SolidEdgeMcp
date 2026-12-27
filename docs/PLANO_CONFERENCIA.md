@@ -195,7 +195,7 @@ Até a 1.9.0, das construções só se contava a quantidade. Provado com o exe c
 
 - **Aviso falso corrigido:** em peça síncrona, copiar uma superfície soma uma feature em `Model.Features`, e a 1.9.0 dizia "entrou na árvore sem mudar volume, faces nem caixa".
 - **Superfície alterada passava por "sem mudança"** (mudar a distância de um offset, por exemplo). Agora se comparam faces, área, caixa e se fechou em sólido, construção por construção.
-- **Achado:** `OffsetSurfaces.Add` em peça síncrona devolve `igFeatureOK` e não cria a superfície: sobra uma construção cujo `Body` dá `E_FAIL`, fora da árvore. Virou aviso.
+- **Achado:** `OffsetSurfaces.Add` em peça síncrona devolve `igFeatureOK`, mas a superfície fica sem corpo utilizável: `Faces` até mostra a face certa, só que o `Body` da construção dá `E_FAIL`, ela não entra na árvore e não pode ser copiada. O `LoftedSurfaces.Add` também fica sem corpo e sem cópia. Virou aviso.
 - **`Body` com `E_FAIL`** é também o normal de uma superfície suprimida ou já unida ao sólido. Sai como `não respondeu`, sem derrubar o resto da foto.
 - **Área:** `Face.Area`, face a face, até 300 faces somadas. A resumida não lê construções.
 - Custo: de 17 a 45 ms por foto, com até 7 faces de construção.

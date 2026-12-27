@@ -93,6 +93,8 @@ namespace SolidEdgeMcp.Com
     ///   {"$missing":true}                        parâmetro [opt] omitido (Type.Missing)
     ///   {"$nullDispatch":true}                   IDispatch nulo (DispatchWrapper(null)) — NÃO use null cru
     ///   {"$array":"SolidEdgePart.Profile","items":["@h3"]}   SAFEARRAY(IDispatch) tipado
+    ///   {"$dispatch":["@h3",null]}               SAFEARRAY(IDispatch) sem tipo: objetos de tipos diferentes e nulos
+    ///   {"$list":[0,{"$doubleArray":[0.01,0]}]}  SAFEARRAY(VARIANT): cada item em qualquer forma desta lista, menos $out e $ref
     ///   {"$doubleArray":[0,0,0]} {"$intArray":[1,2]}          SAFEARRAY de valores
     ///   {"$out":"double[]","size":3}             parâmetro [out]/[in,out] by-ref (também "double","int","bool","string","object","SolidEdgeGeometry.Face[]")
     ///   {"$ref":&lt;qualquer forma acima&gt;}          passa by-ref com valor de entrada
@@ -144,6 +146,8 @@ namespace SolidEdgeMcp.Com
             if (d.ContainsKey("$nullDispatch")) return new DispatchWrapper(null);
             if (d.TryGetValue("$doubleArray", out v)) return ToList(v).Select(x => Convert.ToDouble(x, CultureInfo.InvariantCulture)).ToArray();
             if (d.TryGetValue("$intArray", out v)) return ToList(v).Select(x => Convert.ToInt32(x, CultureInfo.InvariantCulture)).ToArray();
+            if (d.TryGetValue("$dispatch", out v)) return ToList(v).Select((x, i) => DispatchItem(x, notes, idx, i)).ToArray();
+            if (d.TryGetValue("$list", out v)) return ToList(v).Select((x, i) => ListItem(x, notes, idx, i)).ToArray();
             if (d.TryGetValue("$array", out v))
                 return TypedArray(Convert.ToString(v), ToList(d.ContainsKey("items") ? d["items"] : null), notes);
             if (d.TryGetValue("$out", out v))
@@ -158,7 +162,29 @@ namespace SolidEdgeMcp.Com
                 bool dummy = false;
                 return One(v, ref dummy, notes, idx);
             }
-            throw new SeToolException("Argumento " + idx + ": objeto sem chave reconhecida ($handle, $path, $int, $double, $missing, $nullDispatch, $array, $out, $ref...).");
+            throw new SeToolException("Argumento " + idx + ": objeto sem chave reconhecida ($handle, $path, $int, $double, $missing, $nullDispatch, $array, $dispatch, $list, $out, $ref...).");
+        }
+
+        /// <summary>Item de $list. By-ref só existe para o argumento inteiro: dentro da lista, $out e $ref não teriam para onde voltar.</summary>
+        private static object ListItem(object x, List<string> notes, int idx, int item)
+        {
+            bool byRef = false;
+            var v = One(x, ref byRef, notes, idx);
+            if (byRef) throw new SeToolException("Argumento " + idx + ", item " + item + ": $out e $ref não valem dentro de $list. Use {\"$ref\":{\"$list\":[...]}} no argumento inteiro.");
+            return v;
+        }
+
+        /// <summary>Item de $dispatch: um objeto COM ou nulo. Texto ou número aqui é engano, e o Solid Edge só diria E_INVALIDARG.</summary>
+        private static DispatchWrapper DispatchItem(object x, List<string> notes, int idx, int item)
+        {
+            var d = x as Dictionary<string, object>;
+            if (x == null || (d != null && d.ContainsKey("$nullDispatch"))) return new DispatchWrapper(null);
+            if (x is string) return new DispatchWrapper(Handles.Resolve((string)x));
+            if (d == null || !(d.ContainsKey("$handle") || d.ContainsKey("$path")))
+                throw new SeToolException("Argumento " + idx + ", item " + item + ": $dispatch só aceita handles (\"@h3\"), {\"$path\":...} ou null. Para misturar com números, use $list.");
+            var o = ListItem(x, notes, idx, item);
+            if (o == null) throw new SeToolException("Argumento " + idx + ", item " + item + ": o caminho não devolveu objeto. Se a posição deve ir vazia, use null.");
+            return new DispatchWrapper(o);
         }
 
         private static List<object> ToList(object v)
