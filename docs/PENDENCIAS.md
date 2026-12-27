@@ -12,7 +12,7 @@ Lista pedida pelo Carlos em 2026-12-27. Uma por vez, nesta ordem.
 | # | Item | Onde | Situação |
 |---|---|---|---|
 | 1 | Furo M8 que vira "Tr 12 x 2" | `solid-edge-skills` | causa provada; [PR 9](https://github.com/CarlosKeese/solid-edge-skills/pull/9) aberto |
-| 2 | Lote de operações | SolidEdgeMcp | feito na branch `feat/lote`; resultados em `PLANO_LOTE.md`; falta o PR |
+| 2 | Lote de operações | SolidEdgeMcp | feito; [PR 24](https://github.com/CarlosKeese/SolidEdgeMcp/pull/24) aberto; resultados em `PLANO_LOTE.md` |
 | 3 | Lacunas do desenho 2D | `solid-edge-skills` | a fazer |
 | 4 | Superfícies em peça real de molde | `solid-edge-skills` | a fazer (precisa do arquivo do Carlos) |
 | 5 | Folga em montagem, captura de tela, perfis de ferramentas | SolidEdgeMcp | a fazer |
