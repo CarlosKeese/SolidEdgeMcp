@@ -73,6 +73,11 @@ Tangência da BlueSurf com faces vizinhas curvas, e costura. **Pedir o arquivo a
 - Captura de tela nativa: `se_screenshot` feita e provada em 2026-12-27 (`PLANO_CAPTURA.md`), [PR 26](https://github.com/CarlosKeese/SolidEdgeMcp/pull/26) aberto, empilhado no PR 25: integrar o 24 e o 25 primeiro. Falta passar as medidas da captura para a skill `solid-edge-com`.
 - Perfis para mostrar menos ferramentas (são 83 com a ponte do AutoEDM): feito e provado em 2026-12-27 (`PLANO_PERFIS.md`), [PR 27](https://github.com/CarlosKeese/SolidEdgeMcp/pull/27) aberto, empilhado no PR 26: a janela Conversar busca a ferramenta quando precisa, e os outros programas têm a lista curta.
 
+**Medidas na skill `solid-edge-com` (2026.12.32):** escritas e rodadas em 2026-12-27, [PR 12](https://github.com/CarlosKeese/solid-edge-skills/pull/12) aberto, empilhado no PR 11 do solid-edge-skills.
+
+**Achado que corrige o PR 25:** `CheckInterference` e a leitura da `SubOccurrence.Reference` marcam a montagem como alterada, sem mudar peça nem posição, e o Solid Edge recusou `Dirty = false`
+(`E_FAIL`). O `PLANO_FOLGA.md` diz o contrário. Falta corrigir o texto e fazer a `se_clearance` avisar na resposta.
+
 ## 6. SolidEdgeMcp 1.12.0
 
 - O `se_call` não montou os argumentos de saída `BSTR[]` (`GetFilesToUpdate`) e `IDispatch` (`DimensionTrackerEntry`). Resolver.
