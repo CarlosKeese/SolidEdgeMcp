@@ -278,6 +278,9 @@ namespace SolidEdgeMcp.Com
         private static readonly Dictionary<object, string> ByObj = new Dictionary<object, string>(new RefEq());
         private static int _next = 1;
 
+        /// <summary>Resultados com nome do lote em execução (Tools.BatchTool); null fora dele. Um nome vale onde vale um handle.</summary>
+        public static Dictionary<string, object> Names;
+
         public static string Register(object o)
         {
             string id;
@@ -291,6 +294,11 @@ namespace SolidEdgeMcp.Com
         {
             object o;
             if (id != null && id.StartsWith("@")) id = id.Substring(1);
+            if (id != null && Names != null && Names.TryGetValue(id, out o))
+            {
+                if (o == null) throw new SeToolException("O resultado '" + id + "' veio nulo e não pode ser usado aqui.");
+                return o;
+            }
             if (id == null || !ById.TryGetValue(id, out o))
                 throw new SeToolException("Handle '" + id + "' não existe (a conexão pode ter sido refeita, o que descarta todos os handles). Navegue de novo a partir de app/doc.");
             return o;
@@ -305,11 +313,20 @@ namespace SolidEdgeMcp.Com
             return true;
         }
 
+        /// <summary>Handle ou nome de resultado do lote em execução.</summary>
+        public static bool IsRef(string s)
+        {
+            return IsHandle(s) || (Names != null && !string.IsNullOrEmpty(s) && Names.ContainsKey(s.TrimStart('@')));
+        }
+
+        public static bool Exists(string id) { return id != null && ById.ContainsKey(id.TrimStart('@')); }
+
         public static int Count { get { return ById.Count; } }
 
         public static void Clear()
         {
             ById.Clear(); ByObj.Clear();
+            if (Names != null) Names.Clear();
         }
 
         private sealed class RefEq : IEqualityComparer<object>

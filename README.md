@@ -86,9 +86,10 @@ powershell -ExecutionPolicy Bypass -File tools\testar-instalador.ps1  # instala 
 | `se_part_geometry` | caixa de cada corpo em mm, faces por tipo e **tabela de diâmetros** (indica se é furo/pino 360° ou só canto) | não |
 | `se_selection` | o que está selecionado no SE: tipo, geometria, Ø, área, caixa, handle | não |
 | `se_assembly_occurrences` | componentes com origem (mm) e rotação (°) + quantidade por arquivo (base de BOM do molde) | não |
-| `se_inspect` | o "Spy": membros com assinatura completa (`[out]`, `[in,out]`, `[opt]`) e valores ao vivo | não |
+| `se_inspect` | o "Spy": membros com assinatura completa (`[out]`, `[in,out]`, `[opt]`) e valores ao vivo; com `members: false`, só os valores | não |
 | `se_get` | avalia um caminho como `doc.Models.Item(1).Body` | não |
 | `se_call` | chama método/propriedade com marshaling correto | **pode**: anunciada como escrita destrutiva; sem escrita liberada, só `Get*/Is*/Has*/Convert*/Find*/Item` |
+| `se_batch` | executa até 40 operações do `se_call` numa chamada só, o resultado de uma servindo à seguinte ([ver](#lote-de-operações)) | **pode**, como o `se_call`: a trava vale para cada operação |
 | `se_guia` | consulta as [skills do Solid Edge](https://github.com/CarlosKeese/solid-edge-skills): receitas, armadilhas e erros, por assunto ou busca | não |
 | `se_api_search` | busca por regex em toda a API do Solid Edge instalado: assinatura, descrição oficial, biblioteca e as notas medidas da skill sobre o membro; funciona também com ele fechado | não |
 | `se_api_dump` | regera o arquivo que a busca consulta (raro: a busca gera sozinha, uma vez por versão do Solid Edge) | não |
@@ -170,6 +171,27 @@ Cada item de `args` pode ser:
 Se o retorno tiver `.Status`, o resultado diz `igFeatureOK` ou `igFeatureFailed`, porque o SE
 não lança erro quando uma feature falha. Em caso de erro, a resposta já inclui a **assinatura
 real** do membro, lida do typelib.
+
+### Lote de operações
+
+O `se_batch` recebe a lista `ops`. Cada operação tem `target`, `member`, `kind` e `args`, como no `se_call`; sem `member`, só lê o caminho.
+O campo `as` dá nome ao resultado, que serve às operações seguintes no alvo e nos argumentos:
+
+```json
+{ "ops": [
+  { "as": "perfil", "target": "h4.Profiles", "member": "Add", "args": ["@h5"] },
+  { "target": "perfil.Holes2d", "member": "Add", "args": [0, 0] },
+  { "target": "perfil", "member": "End", "args": [1] },
+  { "as": "furo", "target": "doc.Models.Item(1).Holes", "member": "AddSync",
+    "args": [1, {"$array": "SolidEdgePart.Profile", "items": ["@perfil"]}, 1, 13, 0.02, "@h2"] }
+] }
+```
+
+- **Antes de começar:** nome repetido, nome ou handle que não existe e campo errado recusam o lote inteiro. Sem escrita liberada, o lote que altera nem começa.
+- **Parar:** no primeiro erro, recusa ou feature com falha que ele criou; também se o pedido for cancelado ou passar de 60 s, entre uma operação e outra. As seguintes não chegam ao Solid Edge.
+- **O que já foi feito fica:** nada é desfeito sozinho. A resposta diz onde parou, o que foi criado e o handle de cada resultado com nome.
+- **Uma vez e uma conferência só** para o lote. A conferência mostra a soma das mudanças; para conferir um passo do meio, leia-o dentro do lote.
+- Um `"@texto"` que não é handle nem resultado é recusado. Texto que começa com arroba: `{"$string":"@texto"}`.
 
 ### Conferência automática
 
@@ -332,6 +354,10 @@ ambiente, contração (plano e aplicada), alojamento de O'ring cortado, históri
 automáticos: feature com falha, conexão perdida no meio e Solid Edge da ponte fora de alcance. Não testado: eletrodo de cavidade real, GAP, refrigeração, malha e a ponte
 num segundo Solid Edge.
 
+Lote de operações (`se_batch`), em 27/12/2026, com o exe compilado, em peças descartáveis: furos M8 no síncrono e no ordenado, iguais aos das chamadas soltas no volume, nas faces e no desfazer;
+parada com `E_FAIL`, com feature falhada, com item errado em `$array`, com nome errado e com o clique do usuário em "Somente leitura" no meio do lote. Quatro furos feitos por um agente gastaram 69% menos tokens novos na conversa (uma rodada de cada jeito). Só nos
+testes automáticos: limite de tempo e cancelamento. Não testado: montagem e desenho.
+
 Não testado: liberar a escrita com a pergunta na tela (só nos testes automáticos) e login vencido na janela.
 
 ## Licença
@@ -341,6 +367,8 @@ Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens ne
 
 ## Histórico
 
+- **1.12.0** (em preparação) — `se_batch` executa várias operações numa chamada só, o resultado de uma servindo à seguinte, e para no primeiro erro ou feature com falha.
+  O `se_inspect` ganhou `members: false`, que traz só os valores.
 - **1.11.0** (26/12/2026) — o `se_call` monta listas com objetos de tipos diferentes e nulos (`$dispatch`) e listas mistas (`$list`), que as superfícies por loft e BlueSurf exigem.
   Um item errado é recusado com explicação, antes de chegar ao Solid Edge. O `se_guia` traz as receitas medidas de superfície regrada, varrida, loft e BlueSurf.
 - **1.10.0** (26/12/2026) — a conferência mede também superfícies e corpos de construção (faces, área, caixa e se fecharam em sólido), avisa quando uma superfície não chegou a

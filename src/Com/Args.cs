@@ -101,6 +101,9 @@ namespace SolidEdgeMcp.Com
     /// </summary>
     internal static class ArgBuilder
     {
+        /// <summary>Item do tipo errado em $array vira erro, em vez de ser ignorado com uma nota. Ligado durante um lote, onde ninguém lê a nota a tempo.</summary>
+        internal static bool Strict;
+
         public static object[] Build(object[] json, out bool[] byRef, List<string> notes)
         {
             json = json ?? new object[0];
@@ -117,7 +120,7 @@ namespace SolidEdgeMcp.Com
             if (j is string)
             {
                 var s = (string)j;
-                if (s.StartsWith("@") && Handles.IsHandle(s)) return Handles.Resolve(s);
+                if (s.StartsWith("@") && Handles.IsRef(s)) return Handles.Resolve(s);
                 return s;
             }
             if (j is bool) return j;
@@ -179,7 +182,12 @@ namespace SolidEdgeMcp.Com
         {
             var d = x as Dictionary<string, object>;
             if (x == null || (d != null && d.ContainsKey("$nullDispatch"))) return new DispatchWrapper(null);
-            if (x is string) return new DispatchWrapper(Handles.Resolve((string)x));
+            if (x is string)
+            {
+                var named = Handles.Resolve((string)x);
+                if (named is string || named is ValueType) throw new SeToolException("Argumento " + idx + ", item " + item + ": '" + x + "' é um valor, não um objeto.");
+                return new DispatchWrapper(named);
+            }
             if (d == null || !(d.ContainsKey("$handle") || d.ContainsKey("$path")))
                 throw new SeToolException("Argumento " + idx + ", item " + item + ": $dispatch só aceita handles (\"@h3\"), {\"$path\":...} ou null. Para misturar com números, use $list.");
             var o = ListItem(x, notes, idx, item);
@@ -216,6 +224,7 @@ namespace SolidEdgeMcp.Com
                     try { arr.SetValue(objs[i], k); k++; }
                     catch (Exception ex)
                     {
+                        if (Strict) throw new SeToolException("$array: o item " + i + " não é " + t.FullName + " (" + ComErrors.Describe(ex) + "). Nada foi chamado.");
                         skipped++;
                         notes.Add("item " + i + " não é " + t.FullName + " (" + ComErrors.Describe(ex) + ") — ignorado");
                     }
@@ -278,7 +287,7 @@ namespace SolidEdgeMcp.Com
             if (rn == "app" || rn == "application") cur = Se.App();
             else if (rn == "doc" || rn == "activedocument") cur = Se.ActiveDocument();
             else if (rn == "sel" || rn == "selectset") cur = Se.Get(Se.ActiveDocument(), "SelectSet");
-            else if (Handles.IsHandle(rootName)) cur = Handles.Resolve(rootName);
+            else if (Handles.IsRef(rootName)) cur = Handles.Resolve(rootName);
             else { cur = Se.App(); start = 0; }
             if (rootArgs.Count > 0 && start == 1) cur = Se.Member(cur, "Item", rootArgs.ToArray());
             if (trail != null) trail.Add(root + " → " + (TypeInfoReader.TypeName(cur) ?? (cur == null ? "null" : cur.GetType().Name)));
@@ -341,7 +350,7 @@ namespace SolidEdgeMcp.Com
                 int iv; double dv;
                 if (s.StartsWith("\"") && s.EndsWith("\"") && s.Length >= 2) args.Add(s.Substring(1, s.Length - 2));
                 else if (s == "true" || s == "false") args.Add(s == "true");
-                else if (Handles.IsHandle(s)) args.Add(Handles.Resolve(s));
+                else if (Handles.IsHandle(s) || (s.StartsWith("@") && Handles.IsRef(s))) args.Add(Handles.Resolve(s));
                 else if (int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out iv)) args.Add(iv);
                 else if (double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out dv)) args.Add(dv);
                 else args.Add(s);

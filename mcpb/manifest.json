@@ -62,6 +62,10 @@
       "description": "Chama método/propriedade com marshaling correto (by-ref, arrays tipados); pode alterar"
     },
     {
+      "name": "se_batch",
+      "description": "Executa várias operações do se_call numa chamada só, usando o resultado de uma na seguinte; pode alterar"
+    },
+    {
       "name": "se_api_dump",
       "description": "Regera o arquivo com toda a API do Solid Edge instalado"
     },
