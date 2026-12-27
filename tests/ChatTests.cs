@@ -121,7 +121,7 @@ namespace SolidEdgeMcp.Tests
         public void O_motor_so_recebe_o_Solid_Edge_e_nada_passa_sem_perguntar_a_janela()
         {
             var a = ClaudeEngine.Arguments("c.json", "p.txt", "s9");
-            Assert.Equal("", a[Array.IndexOf(a, "--tools") + 1]);
+            Assert.Equal("ToolSearch", a[Array.IndexOf(a, "--tools") + 1]); // só a busca: nem terminal, nem arquivo, nem internet
             Assert.Contains("--restricted", a); Assert.Contains("--strict-mcp-config", a);
             Assert.Equal("mcp__janela__confirmar", a[Array.IndexOf(a, "--permission-prompt-tool") + 1]);
             Assert.Equal("s9", a[Array.IndexOf(a, "--resume") + 1]);

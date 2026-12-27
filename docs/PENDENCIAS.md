@@ -71,7 +71,12 @@ Tangência da BlueSurf com faces vizinhas curvas, e costura. **Pedir o arquivo a
 
 - Aviso de folga e de "quase encosta" em montagem: `se_clearance` feita e provada em 2026-12-27 (`PLANO_FOLGA.md`), [PR 25](https://github.com/CarlosKeese/SolidEdgeMcp/pull/25) aberto, empilhado no PR 24: integrar o 24 primeiro. Falta passar as medidas de `CheckInterference` para a skill `solid-edge-com`.
 - Captura de tela nativa: `se_screenshot` feita e provada em 2026-12-27 (`PLANO_CAPTURA.md`), [PR 26](https://github.com/CarlosKeese/SolidEdgeMcp/pull/26) aberto, empilhado no PR 25: integrar o 24 e o 25 primeiro. Falta passar as medidas da captura para a skill `solid-edge-com`.
-- Perfis para mostrar menos ferramentas (hoje são 82).
+- Perfis para mostrar menos ferramentas (são 83 com a ponte do AutoEDM): feito e provado em 2026-12-27 (`PLANO_PERFIS.md`), [PR 27](https://github.com/CarlosKeese/SolidEdgeMcp/pull/27) aberto, empilhado no PR 26: a janela Conversar busca a ferramenta quando precisa, e os outros programas têm a lista curta.
+
+**Medidas na skill `solid-edge-com` (2026.12.32):** escritas e rodadas em 2026-12-27, [PR 12](https://github.com/CarlosKeese/solid-edge-skills/pull/12) aberto, empilhado no PR 11 do solid-edge-skills.
+
+**Corrigido no PR 25:** `CheckInterference` e a leitura da `SubOccurrence.Reference` marcam a montagem como alterada, sem mudar peça nem posição, e o Solid Edge recusou `Dirty = false`.
+O plano dizia o contrário. A `se_clearance` agora avisa na resposta, e não marca nada quando só mede folga entre peças do primeiro nível. Os PRs 26 e 27 já levam a correção.
 
 ## 6. SolidEdgeMcp 1.12.0
 

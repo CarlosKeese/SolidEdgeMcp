@@ -31,6 +31,7 @@ namespace SolidEdgeMcp
             if (args.Length > 0 && args[0] == Setup.SetupMain.WindowArg) return Setup.SetupMain.Window();
             if (args.Length > 0 && args[0] == Setup.SetupMain.RemoveArg) return Setup.SetupMain.RemoveAll(args.Length > 1 ? args[1] : null);
             Log.Info("=== " + ServerName + " " + ServerVersion + " iniciado | modo=" + (Config.AllowWrite ? "ESCRITA" : "somente-leitura")
+                     + " | ferramentas=" + (Config.ShortList ? "lista curta" : "todas") + " (SE_MCP_TOOLS=" + Environment.GetEnvironmentVariable("SE_MCP_TOOLS") + ")"
                      + (Config.SePid == 0 ? "" : " | só o Solid Edge PID " + Config.SePid)
                      + " | exe=" + typeof(Program).Assembly.Location
                      + " @ " + SafeStamp(typeof(Program).Assembly.Location)
@@ -127,6 +128,8 @@ namespace SolidEdgeMcp
     {
         /// <summary>SE_MCP_MODE=write (ou argumento --write) libera ferramentas que alteram documentos.</summary>
         public static bool AllowWrite;
+        /// <summary>SE_MCP_TOOLS=essencial: o tools/list mostra só as nativas (docs/PLANO_PERFIS.md). Muda só a lista: as do AutoEDM seguem ao alcance, e a trava não sabe disto.</summary>
+        public static bool ShortList;
         public static string DataDir;
         /// <summary>SE_MCP_SE_PID (ou --se-pid N): atende só este Solid Edge. 0 = o que o Windows entregar.</summary>
         public static int SePid;
@@ -141,6 +144,7 @@ namespace SolidEdgeMcp
             AllowWrite = mode.Equals("write", StringComparison.OrdinalIgnoreCase)
                       || mode.Equals("true", StringComparison.OrdinalIgnoreCase)
                       || mode == "1";
+            ShortList = ParseShortList(Environment.GetEnvironmentVariable("SE_MCP_TOOLS"));
             var pid = Environment.GetEnvironmentVariable("SE_MCP_SE_PID");
             for (int i = 0; i < args.Length; i++)
             {
@@ -160,6 +164,13 @@ namespace SolidEdgeMcp
             try { Directory.CreateDirectory(DataDir); } catch { }
             InteropPath = Environment.GetEnvironmentVariable("SE_MCP_INTEROP");
             if (InteropPath != null && (InteropPath.Trim().Length == 0 || InteropPath.Contains("${"))) InteropPath = null;
+        }
+
+        /// <summary>"true"/"false" vêm da caixa do pacote .mcpb. O que não se conhece mostra tudo: nada some da lista por erro de digitação.</summary>
+        internal static bool ParseShortList(string text)
+        {
+            var t = (text ?? "").Trim().ToLowerInvariant();
+            return t == "essencial" || t == "true" || t == "1";
         }
 
         /// <summary>Vazio = 0. Ilegível = -1, que nenhum processo tem: melhor recusar do que cair em outro Solid Edge.</summary>

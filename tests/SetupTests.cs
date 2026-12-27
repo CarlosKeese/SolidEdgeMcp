@@ -220,6 +220,24 @@ namespace SolidEdgeMcp.Tests
         [InlineData("simples", "simples")] [InlineData(@"C:\a b\", "\"C:\\a b\\\\\"")] [InlineData("a\"b", "\"a\\\"b\"")] [InlineData("", "\"\"")]
         public void Aspas_da_linha_de_comando(string raw, string quoted) { Assert.Equal(quoted, Cli.Quote(raw)); }
 
+        [Fact]
+        public void Lista_curta_entra_sai_e_nao_mexe_no_resto()
+        {
+            foreach (var f in new ConfigFormat[] { _json, _toml })
+            {
+                var plain = f.Set("", Exe, true); Assert.DoesNotContain("SE_MCP_TOOLS", plain); Assert.False(f.Read(plain).ShortList);
+                var few = f.Set(plain, Exe, true, true); Assert.True(f.Read(few).ShortList); Assert.True(f.Read(few).ReadOnly);
+                Assert.Equal(few, f.Set(few, Exe, true, true)); Assert.Equal(plain, f.Set(few, Exe, true));
+                Assert.Contains("SE_MCP_TOOLS", f.Snippet(Exe, false, true));
+            }
+            var ran = new List<string>();
+            var p = SetupPaths.Under(_home); p.ClaudeCli = () => "claude.exe"; p.Run = (exe, a) => { ran.Add(string.Join("|", a)); return ""; };
+            Put(".claude.json", _json.Set("{}", Exe, false, true));
+            AiClient.Apply(Client("Claude Code", p).PlanOn(Exe, false, true)); AiClient.Apply(Client("Claude Code", p).PlanOn(Exe, false));
+            Assert.Equal("mcp|add|--scope|user|solid-edge|-e|SE_MCP_MODE=write|-e|SE_MCP_TOOLS=essencial|--|" + Exe, ran[1]);
+            Assert.Equal("mcp|add|--scope|user|solid-edge|-e|SE_MCP_MODE=write|--|" + Exe, ran[3]);
+        }
+
         // ---------------------------------------------------------------- testar e desinstalar
 
         [Fact]

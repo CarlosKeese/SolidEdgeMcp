@@ -74,14 +74,14 @@ namespace SolidEdgeMcp.Setup
         private readonly List<AiClient> _clients;
         private readonly string _exe;
         private readonly ListView _list = new ListView();
-        private readonly CheckBox _readOnly = new CheckBox();
+        private readonly CheckBox _readOnly = new CheckBox(), _short = new CheckBox();
         private readonly TextBox _says = new TextBox();
         private readonly Button _on, _off, _test, _copy;
 
         public SetupForm(List<AiClient> clients, string exe)
         {
             _clients = clients.Where(c => c.Present).ToList(); _exe = exe;
-            Text = Caption; Font = SystemFonts.MessageBoxFont; ClientSize = new Size(640, 432);
+            Text = Caption; Font = SystemFonts.MessageBoxFont; ClientSize = new Size(640, 458);
             FormBorderStyle = FormBorderStyle.FixedDialog; StartPosition = FormStartPosition.CenterScreen; MaximizeBox = false;
             Shown += (s, e) => Activate();
 
@@ -94,18 +94,20 @@ namespace SolidEdgeMcp.Setup
 
             _readOnly.SetBounds(16, 236, 608, 24); _readOnly.Text = "Esta IA só lê, mesmo com a escrita liberada na guia MCP";
             Controls.Add(_readOnly);
+            _short.SetBounds(16, 260, 608, 24); _short.Text = "Lista curta de ferramentas: as do AutoEDM ficam fora da lista, mas continuam disponíveis";
+            Controls.Add(_short);
 
             _on = Add("Ligar...", 16, TurnOn); _off = Add("Desligar...", 138, TurnOff); _test = Add("Testar", 260, Test); _copy = Add("Copiar configuração", 382, Copy, 150);
             var close = Add("Fechar", 538, () => Close(), 86); CancelButton = close;
 
-            _says.SetBounds(16, 312, 608, 104); _says.Multiline = true; _says.ReadOnly = true; _says.ScrollBars = ScrollBars.Vertical; _says.TabStop = false;
+            _says.SetBounds(16, 338, 608, 104); _says.Multiline = true; _says.ReadOnly = true; _says.ScrollBars = ScrollBars.Vertical; _says.TabStop = false;
             Controls.Add(_says);
             Fill(0);
         }
 
         private Button Add(string text, int left, Action click, int width = 114)
         {
-            var b = new Button { Left = left, Top = 270, Width = width, Height = 30, Text = text };
+            var b = new Button { Left = left, Top = 296, Width = width, Height = 30, Text = text };
             b.Click += (s, e) =>
             {
                 try { click(); }
@@ -160,6 +162,8 @@ namespace SolidEdgeMcp.Setup
             _off.Enabled = i != null && i.InFile && i.State != LinkState.Unreadable;
             _test.Enabled = i != null && (i.Entry != null || i.State == LinkState.Extension);
             _readOnly.Enabled = c == null || _on.Enabled;
+            _short.Enabled = _readOnly.Enabled;
+            _short.Checked = i != null && i.Entry != null && i.Entry.ShortList;
             _readOnly.Checked = i != null && i.Entry != null && i.Entry.ReadOnly;
             if (i == null) return;
             if (i.Problem != null) Say(i.Problem + "\n" + c.Files[0] + "\n\nNão vou alterar esse arquivo. Para ligar à mão, use \"Copiar configuração\".");
@@ -170,11 +174,11 @@ namespace SolidEdgeMcp.Setup
 
         private void TurnOn()
         {
-            var c = Current; int at = _list.SelectedIndices[0]; bool ro = _readOnly.Checked;
-            var plan = c.PlanOn(_exe, ro);
+            var c = Current; int at = _list.SelectedIndices[0]; bool ro = _readOnly.Checked, few = _short.Checked;
+            var plan = c.PlanOn(_exe, ro, few);
             if (plan.Count == 0) { Say("Já está assim. Nada a mudar."); return; }
-            var what = plan[0].Command != null ? "Vou rodar o comando do próprio Claude Code:\n\n" + ClaudeCode.CommandLine(_exe, ro)
-                : "Vou gravar em:\n" + string.Join("\n", plan.Select(x => x.Path)) + "\n\n" + c.Format.Snippet(_exe, ro)
+            var what = plan[0].Command != null ? "Vou rodar o comando do próprio Claude Code:\n\n" + ClaudeCode.CommandLine(_exe, ro, few)
+                : "Vou gravar em:\n" + string.Join("\n", plan.Select(x => x.Path)) + "\n\n" + c.Format.Snippet(_exe, ro, few)
                   + "\n\nOs outros servidores não mudam. O arquivo atual fica guardado com o final .solid-edge.bak.";
             if (!Confirm(what)) return;
             Do(plan, at, c.Name + " ligado. " + c.Next + "\n\nDepois, use \"Testar\".");
@@ -201,8 +205,8 @@ namespace SolidEdgeMcp.Setup
 
         private void Copy()
         {
-            var c = Current; bool ro = _readOnly.Checked;
-            var text = c is ClaudeCode ? ClaudeCode.CommandLine(_exe, ro) : (c == null ? new JsonFormat() : c.Format).Snippet(_exe, ro);
+            var c = Current; bool ro = _readOnly.Checked, few = _short.Checked;
+            var text = c is ClaudeCode ? ClaudeCode.CommandLine(_exe, ro, few) : (c == null ? new JsonFormat() : c.Format).Snippet(_exe, ro, few);
             Clipboard.SetText(text);
             Say("Copiado. " + (c == null ? "Cole na configuração de MCP do programa. Se ele pedir campo a campo: servidor local (stdio), nome solid-edge."
                 : c is ClaudeCode ? "Rode num terminal." : "Junte ao conteúdo de " + c.Files[0]) + "\n\n" + text);

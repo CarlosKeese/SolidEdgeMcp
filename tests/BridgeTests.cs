@@ -133,6 +133,29 @@ namespace SolidEdgeMcp.Tests
         private static string NoPipe() { return "SolidEdgeMcp.Test.ausente." + Guid.NewGuid().ToString("N"); }
 
         [Fact]
+        public void Lista_curta_tira_as_do_AutoEDM_da_lista_mas_nao_do_alcance()
+        {
+            using (var b = new FakeBridge())
+                try
+                {
+                    Config.ShortList = true;
+                    var s = Server(b.Name); var t = Tools(s);
+                    Assert.Equal(24 + 2, t.Count); Assert.Contains("autoedm_chamar", t.Keys); Assert.DoesNotContain("se_captura", t.Keys);
+                    Assert.Contains("se_captura", Text(Call(s, "autoedm_ferramentas")));
+                    Assert.False(IsError(Call(s, "autoedm_chamar", new Dictionary<string, object> { { "ferramenta", "se_captura" } })));
+                    Assert.False(IsError(Call(s, "se_captura")));
+                    Config.AllowWrite = false; // a lista não é trava, e também não a afrouxa
+                    Assert.True(IsError(Call(s, "autoedm_chamar", new Dictionary<string, object> { { "ferramenta", "se_criar_eletrodos" } })));
+                }
+                finally { Config.ShortList = false; Config.AllowWrite = true; }
+        }
+
+        [Theory]
+        [InlineData("essencial", true)] [InlineData(" Essencial ", true)] [InlineData("true", true)] [InlineData("1", true)]
+        [InlineData(null, false)] [InlineData("", false)] [InlineData("tudo", false)] [InlineData("false", false)] [InlineData("${user_config.short_list}", false)] [InlineData("esencial", false)]
+        public void Perfil_desconhecido_mostra_tudo(string value, bool shortList) { Assert.Equal(shortList, Config.ParseShortList(value)); }
+
+        [Fact]
         public void Ligado_lista_nativas_e_do_add_in_sem_nome_repetido()
         {
             using (var b = new FakeBridge())
