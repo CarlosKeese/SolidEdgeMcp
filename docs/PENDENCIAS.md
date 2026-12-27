@@ -63,6 +63,8 @@ Medir o que está em "Known gaps" de `drafts.md`, da skill `solid-edge-draft`:
 
 ## 4. Superfícies em peça real de molde
 
+**Situação (2026-12-27):** medido em cópia de peça real e escrito na skill, [PR 11 do solid-edge-skills](https://github.com/CarlosKeese/solid-edge-skills/pull/11) aberto, empilhado no PR 9: integrar o 9 primeiro.
+
 Tangência da BlueSurf com faces vizinhas curvas, e costura. **Pedir o arquivo ao Carlos e trabalhar só numa cópia.**
 
 ## 5. Outras ideias do bob
