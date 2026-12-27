@@ -62,6 +62,17 @@ namespace SolidEdgeMcp.Tests
         }
 
         [Fact]
+        public void Saida_de_objeto_e_de_textos_chega_no_tipo_que_o_Solid_Edge_exige()
+        {
+            bool byRef;
+            Assert.Equal(9, VarType(One("{\"$out\":\"dispatch\"}", out byRef))); Assert.True(byRef);                 // VT_DISPATCH, e não VT_EMPTY
+            Assert.Equal(0x2008, VarType(One("{\"$out\":\"string[]\"}", out byRef))); Assert.True(byRef);              // VT_ARRAY | VT_BSTR
+            Assert.Equal(3, ((string[])One("{\"$out\":\"string[]\",\"size\":3}")).Length);
+            Assert.Null(One("{\"$out\":\"object\"}"));
+            Assert.Contains("dispatch (objeto COM)", Refused("{\"$out\":\"idispatch\"}"));
+        }
+
+        [Fact]
         public void Engano_na_lista_e_recusado_antes_de_chegar_ao_Solid_Edge()
         {
             Assert.Contains("item 1: $dispatch só aceita handles", Refused("{\"$dispatch\":[\"" + _a + "\",0]}"));

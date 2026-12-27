@@ -238,6 +238,17 @@ namespace SolidEdgeMcp.Tests
             Assert.Equal("mcp|add|--scope|user|solid-edge|-e|SE_MCP_MODE=write|--|" + Exe, ran[3]);
         }
 
+        [Fact]
+        public void O_pacote_anuncia_todas_as_nativas()
+        {
+            var dir = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
+            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "mcpb", "manifest.json"))) dir = dir.Parent;
+            var m = (Dictionary<string, object>)Json.Parse(File.ReadAllText(Path.Combine(dir.FullName, "mcpb", "manifest.json")));
+            var listed = Json.Arr(m, "tools").Cast<Dictionary<string, object>>().Select(t => Json.Str(t, "name")).OrderBy(n => n);
+            Assert.Equal(Tools.Registry.All().Select(t => t.Name).Concat(new[] { "autoedm_chamar", "autoedm_ferramentas" }).Distinct().OrderBy(n => n), listed);
+            Assert.Equal(Program.ServerVersion, Json.Str(m, "version"));
+        }
+
         // ---------------------------------------------------------------- testar e desinstalar
 
         [Fact]

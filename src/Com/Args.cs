@@ -96,7 +96,8 @@ namespace SolidEdgeMcp.Com
     ///   {"$dispatch":["@h3",null]}               SAFEARRAY(IDispatch) sem tipo: objetos de tipos diferentes e nulos
     ///   {"$list":[0,{"$doubleArray":[0.01,0]}]}  SAFEARRAY(VARIANT): cada item em qualquer forma desta lista, menos $out e $ref
     ///   {"$doubleArray":[0,0,0]} {"$intArray":[1,2]}          SAFEARRAY de valores
-    ///   {"$out":"double[]","size":3}             parâmetro [out]/[in,out] by-ref (também "double","int","bool","string","object","SolidEdgeGeometry.Face[]")
+    ///   {"$out":"double[]","size":3}             parâmetro [out]/[in,out] by-ref (também "double","int","bool","string","object","string[]","SolidEdgeGeometry.Face[]")
+    ///   {"$out":"dispatch"}                      [out] IDispatch*: um objeto COM volta como handle. "object" é só para VARIANT*
     ///   {"$ref":&lt;qualquer forma acima&gt;}          passa by-ref com valor de entrada
     /// </summary>
     internal static class ArgBuilder
@@ -252,8 +253,10 @@ namespace SolidEdgeMcp.Com
                 case "bool": return false;
                 case "string": return "";
                 case "object": case "variant": return null;
+                case "dispatch": return new DispatchWrapper(null); // null iria como VT_EMPTY, e um IDispatch* recusa (DISP_E_TYPEMISMATCH, medido)
                 case "double[]": return new double[size];
                 case "int[]": return new int[size];
+                case "string[]": return new string[size]; // SAFEARRAY(BSTR): pode ir vazia, o Solid Edge a troca pela dele (medido)
             }
             if (type.EndsWith("[]"))
             {
@@ -263,7 +266,7 @@ namespace SolidEdgeMcp.Com
                 notes.Add("$out " + t.FullName + "[" + size + "] by-ref");
                 return Array.CreateInstance(t, size);
             }
-            throw new SeToolException("$out com tipo desconhecido: " + type);
+            throw new SeToolException("$out com tipo desconhecido: " + type + ". Use double, int, short, bool, string, object (VARIANT), dispatch (objeto COM), double[], int[], string[] ou um array tipado, como SolidEdgeGeometry.Face[].");
         }
     }
 

@@ -55,7 +55,7 @@ namespace SolidEdgeMcp.Tools
                     + "Argumentos: números, strings, true/false, \"@h5\" (handle), {\"$missing\":true} p/ [opt], {\"$nullDispatch\":true} p/ IDispatch nulo, "
                     + "{\"$array\":\"SolidEdgeGeometry.Face\",\"items\":[\"@h3\"]} p/ SAFEARRAY(IDispatch), {\"$doubleArray\":[...]}, "
                     + "{\"$dispatch\":[\"@h3\",null]} p/ objetos de tipos diferentes ou nulos (BlueSurfs.Add), {\"$list\":[0,{\"$doubleArray\":[0.01,0]}]} p/ lista mista VARIANT (origens do loft), "
-                    + "{\"$out\":\"double[]\",\"size\":3} p/ [out]/[in,out] (by-ref, volta em outArgs), {\"$int\":2}/{\"$double\":1} p/ forçar tipo. "
+                    + "{\"$out\":\"double[]\",\"size\":3} p/ [out]/[in,out] (by-ref, volta em outArgs; objeto COM de saída = \"dispatch\", lista de textos = \"string[]\"), {\"$int\":2}/{\"$double\":1} p/ forçar tipo. "
                     + "Se o retorno tiver .Status, o resultado informa igFeatureOK/igFeatureFailed — SE NÃO lança erro quando uma feature falha. "
                     + "Quando a chamada pode alterar, 'conferencia' diz o que mudou no documento ativo (peça, chapa ou montagem) e 'avisos', o que saiu errado.",
                 InputSchema = Schema.Object("target!", Schema.Str(PathHelp),
