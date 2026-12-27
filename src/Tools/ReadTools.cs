@@ -91,6 +91,7 @@ namespace SolidEdgeMcp.Tools
                 { "connectorMode", Config.AllowWrite ? "ESCRITA (SE_MCP_MODE=write)" : "somente-leitura" },
                 { "connectorVersion", Program.ServerVersion },
             };
+            if (Config.ShortList) r["listaDeFerramentas"] = "curta (SE_MCP_TOOLS=essencial): as do AutoEDM não aparecem na lista; veja-as com autoedm_ferramentas e use autoedm_chamar";
             var pid = McpServer.SolidEdgePid();
             r["solidEdgePid"] = pid;
             var others = SeInstances.Open().Where(p => p.Key != pid).Select(p => (object)("PID " + p.Key + ": " + p.Value)).ToList();

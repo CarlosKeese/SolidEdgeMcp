@@ -18,7 +18,10 @@ namespace SolidEdgeMcp.Setup
             get { string m; return !Env.TryGetValue(Mode, out m) || !(m.Equals("write", StringComparison.OrdinalIgnoreCase) || m.Equals("true", StringComparison.OrdinalIgnoreCase) || m == "1"); }
         }
 
-        public const string Mode = "SE_MCP_MODE";
+        /// <summary>Lista curta de ferramentas (docs/PLANO_PERFIS.md).</summary>
+        public bool ShortList { get { string t; return Env.TryGetValue(Tools, out t) && Config.ParseShortList(t); } }
+
+        public const string Mode = "SE_MCP_MODE", Tools = "SE_MCP_TOOLS", Essential = "essencial";
         public static string ModeValue(bool readOnly) { return readOnly ? "read" : "write"; }
 
         /// <summary>Entrada anterior deste mesmo programa: os argumentos dela ainda valem.</summary>
@@ -34,10 +37,10 @@ namespace SolidEdgeMcp.Setup
     {
         protected const string Name = Program.ServerName; // o mod ponte-autoedm depende deste nome
         public abstract ServerEntry Read(string text);
-        public abstract string Set(string text, string exe, bool readOnly);
+        public abstract string Set(string text, string exe, bool readOnly, bool shortList = false);
         public abstract string Remove(string text);
         /// <summary>Só o nosso trecho, para mostrar antes de gravar ou para colar à mão.</summary>
-        public abstract string Snippet(string exe, bool readOnly);
+        public abstract string Snippet(string exe, bool readOnly, bool shortList = false);
     }
 
     /// <summary>{"mcpServers": {"solid-edge": {...}}}, com o que cada programa pede a mais.</summary>
@@ -58,17 +61,17 @@ namespace SolidEdgeMcp.Setup
             return e;
         }
 
-        public override string Set(string text, string exe, bool readOnly)
+        public override string Set(string text, string exe, bool readOnly, bool shortList = false)
         {
             var t = new JsonText(text);
-            return Checked(t.Set(Group, Name, Build(Entry(t), exe, readOnly)), exe);
+            return Checked(t.Set(Group, Name, Build(Entry(t), exe, readOnly, shortList)), exe);
         }
 
         public override string Remove(string text) { return new JsonText(text).Remove(Group, Name); }
 
-        public override string Snippet(string exe, bool readOnly)
+        public override string Snippet(string exe, bool readOnly, bool shortList = false)
         {
-            return JsonText.Write(new Dictionary<string, object> { { Group, new Dictionary<string, object> { { Name, Build(null, exe, readOnly) } } } }, "  ", 0, "\r\n");
+            return JsonText.Write(new Dictionary<string, object> { { Group, new Dictionary<string, object> { { Name, Build(null, exe, readOnly, shortList) } } } }, "  ", 0, "\r\n");
         }
 
         private static Dictionary<string, object> Entry(JsonText t)
@@ -81,7 +84,7 @@ namespace SolidEdgeMcp.Setup
         }
 
         /// <summary>O que o usuário acrescentou à entrada (tempo limite, ferramentas, variáveis) continua.</summary>
-        private Dictionary<string, object> Build(Dictionary<string, object> old, string exe, bool readOnly)
+        private Dictionary<string, object> Build(Dictionary<string, object> old, string exe, bool readOnly, bool shortList)
         {
             var d = old != null && old.ContainsKey("command") ? new Dictionary<string, object>(old) : new Dictionary<string, object>();
             var keepArgs = ServerEntry.IsOurs(Json.Str(d, "command")) && d.ContainsKey("args");
@@ -89,6 +92,7 @@ namespace SolidEdgeMcp.Setup
             if (!keepArgs) d["args"] = new object[0];
             var env = new Dictionary<string, object>(Json.Obj(d, "env") ?? new Dictionary<string, object>());
             env[ServerEntry.Mode] = ServerEntry.ModeValue(readOnly);
+            if (shortList) env[ServerEntry.Tools] = ServerEntry.Essential; else env.Remove(ServerEntry.Tools);
             d["env"] = env;
             foreach (var p in _extra) if (!d.ContainsKey(p.Key)) d[p.Key] = p.Value;
             if (d.ContainsKey("disabled")) d["disabled"] = false;
@@ -134,7 +138,7 @@ namespace SolidEdgeMcp.Setup
             return e;
         }
 
-        public override string Set(string text, string exe, bool readOnly)
+        public override string Set(string text, string exe, bool readOnly, bool shortList = false)
         {
             var p = Parse(text);
             var nl = (text ?? "").Contains("\r\n") || string.IsNullOrEmpty(text) ? "\r\n" : "\n";
@@ -144,7 +148,9 @@ namespace SolidEdgeMcp.Setup
             if (!p.Other.Any(o => o.TrimStart().StartsWith("startup_timeout_"))) block.Add("startup_timeout_sec = 30");
             if (!p.Other.Any(o => o.TrimStart().StartsWith("tool_timeout_sec"))) block.Add("tool_timeout_sec = 600");
             block.AddRange(p.Other);
-            var env = p.Env.Where(v => v.Key != ServerEntry.Mode).Concat(new[] { new KeyValuePair<string, string>(ServerEntry.Mode, ServerEntry.ModeValue(readOnly)) });
+            var env = p.Env.Where(v => v.Key != ServerEntry.Mode && v.Key != ServerEntry.Tools).ToList();
+            env.Add(new KeyValuePair<string, string>(ServerEntry.Mode, ServerEntry.ModeValue(readOnly)));
+            if (shortList) env.Add(new KeyValuePair<string, string>(ServerEntry.Tools, ServerEntry.Essential));
             block.Add("env = { " + string.Join(", ", env.Select(v => (Regex.IsMatch(v.Key, @"\A[A-Za-z0-9_-]+\z") ? v.Key : Quote(v.Key)) + " = " + Quote(v.Value))) + " }");
             foreach (var s in p.Sections.Where(s => s.Sub != null && s.Sub != "env"))
             {
@@ -165,7 +171,7 @@ namespace SolidEdgeMcp.Setup
             }
             var done = string.Join(nl, result);
             var e = Read(done);
-            if (e == null || e.Command != exe || e.ReadOnly != readOnly) throw new SetupException("O resultado não ficou como o esperado; nada foi gravado.");
+            if (e == null || e.Command != exe || e.ReadOnly != readOnly || e.ShortList != shortList) throw new SetupException("O resultado não ficou como o esperado; nada foi gravado.");
             return done;
         }
 
@@ -179,7 +185,7 @@ namespace SolidEdgeMcp.Setup
             return string.Join(text.Contains("\r\n") ? "\r\n" : "\n", l);
         }
 
-        public override string Snippet(string exe, bool readOnly) { return Set("", exe, readOnly).TrimEnd(); }
+        public override string Snippet(string exe, bool readOnly, bool shortList = false) { return Set("", exe, readOnly, shortList).TrimEnd(); }
 
         private static List<string> Without(Parsed p)
         {

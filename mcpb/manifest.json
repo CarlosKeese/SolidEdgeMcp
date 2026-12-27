@@ -16,7 +16,8 @@
       "args": [],
       "env": {
         "SE_MCP_MODE": "${user_config.allow_write}",
-        "SE_MCP_INTEROP": "${user_config.interop_path}"
+        "SE_MCP_INTEROP": "${user_config.interop_path}",
+        "SE_MCP_TOOLS": "${user_config.short_list}"
       }
     }
   },
@@ -137,6 +138,13 @@
       "type": "boolean",
       "title": "Permitir alterações",
       "description": "Libera ferramentas que criam/alteram documentos (se_new_block, se_save_copy_as, se_call com métodos de escrita). Vale junto com o botão Liberar escrita da guia MCP do Solid Edge. Deixe desligado no começo.",
+      "default": false,
+      "required": false
+    },
+    "short_list": {
+      "type": "boolean",
+      "title": "Lista curta de ferramentas",
+      "description": "Tira da lista as ferramentas do AutoEDM, para gastar menos tokens por conversa. Elas continuam disponíveis por autoedm_ferramentas e autoedm_chamar.",
       "default": false,
       "required": false
     },

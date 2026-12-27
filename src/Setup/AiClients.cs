@@ -100,7 +100,7 @@ namespace SolidEdgeMcp.Setup
             return r;
         }
 
-        public virtual List<Change> PlanOn(string exe, bool readOnly) { return Plan((f, t) => Covered.Contains(f) && Format.Read(t) == null ? t : Format.Set(t, exe, readOnly)); }
+        public virtual List<Change> PlanOn(string exe, bool readOnly, bool shortList = false) { return Plan((f, t) => Covered.Contains(f) && Format.Read(t) == null ? t : Format.Set(t, exe, readOnly, shortList)); }
         public virtual List<Change> PlanOff() { return Plan((f, t) => Format.Remove(t)); }
 
         private List<Change> Plan(Func<string, string, string> edit)
@@ -188,13 +188,14 @@ namespace SolidEdgeMcp.Setup
             Present = File.Exists(Files[0]) || p.ClaudeCli() != null;
         }
 
-        public override List<Change> PlanOn(string exe, bool readOnly)
+        public override List<Change> PlanOn(string exe, bool readOnly, bool shortList = false)
         {
-            var cli = Need(CommandLine(exe, readOnly));
+            var cli = Need(CommandLine(exe, readOnly, shortList));
             var old = Look(exe).Entry;
             var add = new List<string> { "mcp", "add", "--scope", "user", Program.ServerName };
-            if (old != null) foreach (var v in old.Env.Where(v => v.Key != ServerEntry.Mode)) { add.Add("-e"); add.Add(v.Key + "=" + v.Value); }
+            if (old != null) foreach (var v in old.Env.Where(v => v.Key != ServerEntry.Mode && v.Key != ServerEntry.Tools)) { add.Add("-e"); add.Add(v.Key + "=" + v.Value); }
             add.Add("-e"); add.Add(ServerEntry.Mode + "=" + ServerEntry.ModeValue(readOnly));
+            if (shortList) { add.Add("-e"); add.Add(ServerEntry.Tools + "=" + ServerEntry.Essential); }
             add.Add("--"); add.Add(exe);
             if (old != null && ServerEntry.IsOurs(old.Command)) add.AddRange(old.Args);
             return Do(() =>
@@ -210,8 +211,8 @@ namespace SolidEdgeMcp.Setup
             return Look("").Entry == null ? new List<Change>() : Do(() => _p.Run(cli, RemoveArgs));
         }
 
-        public static string CommandLine(string exe, bool readOnly)
-        { return "claude mcp add --scope user " + Program.ServerName + " -e " + ServerEntry.Mode + "=" + ServerEntry.ModeValue(readOnly) + " -- \"" + exe + "\""; }
+        public static string CommandLine(string exe, bool readOnly, bool shortList = false)
+        { return "claude mcp add --scope user " + Program.ServerName + " -e " + ServerEntry.Mode + "=" + ServerEntry.ModeValue(readOnly) + (shortList ? " -e " + ServerEntry.Tools + "=" + ServerEntry.Essential : "") + " -- \"" + exe + "\""; }
 
         private static readonly string[] RemoveArgs = { "mcp", "remove", Program.ServerName, "--scope", "user" };
         private List<Change> Do(Action a) { return new List<Change> { new Change { Path = Files[0], Command = a } }; }

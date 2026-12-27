@@ -45,6 +45,8 @@ AutoEDM quando a ponte dele está ligada. Uso e ferramentas: `README.md`. Plano 
 - **Conversar** (`chat\`, WPF/MVVM em net48, C# atual, sem NuGet, fora do `build.cmd`): processo à parte aberto pela guia com `--se-pid`, cliente do servidor instalado ao lado. O motor
   (`IChatEngine`) recebe só o servidor `solid-edge`; toda ferramenta passa pela confirmação da janela, e falha no caminho é recusa. Só `readOnlyHint` passa sem perguntar.
   Nada na janela libera escrita. Não oferecer login nem guardar credencial, e não usar "Claude Code" nem "Anthropic" no nome do botão (termos da Anthropic).
+- **Lista curta** (`SE_MCP_TOOLS=essencial`, `Config.ShortList`, plano em `docs/PLANO_PERFIS.md`): muda só o `tools/list`, nunca o alcance nem a trava. Não manter aqui lista de nomes do AutoEDM. Valor desconhecido mostra tudo.
+  A janela Conversar usa `--tools ToolSearch`: a busca é a única ferramenta própria do motor, e sem ela a lista inteira vai em toda conversa.
 - **API** (`src\Com\ApiLibrary.cs`): lê os type libraries da pasta Program do Solid Edge (`REGKIND_NONE`, nada é registrado), nunca só o que o documento aberto alcança.
   Uma linha por membro, `Tipo.Membro(...) -> tipo (method|get|put)`, tabulação e a descrição oficial. Mudou o formato: subir o número em `ApiLibrary.Format`, que faz o arquivo antigo ser refeito.
   As notas da busca saem das skills embutidas (`SkillGuide.Notes`); não depender do SDK gerado em `~/.solid-edge-com`.

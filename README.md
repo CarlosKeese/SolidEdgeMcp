@@ -272,6 +272,7 @@ Fluxo recomendado: `se_place_part` → `se_unground` (deixar só a peça-base fi
 | `SE_MCP_SE_PID` | PID (ou `--se-pid N`) | atende só aquele Solid Edge |
 | `SE_MCP_INTEROP` | caminho | local do `Interop.SolidEdge.dll` |
 | `SE_MCP_AUTOEDM_PIPE` | nome de pipe | só para teste: outra ponte no lugar da do AutoEDM |
+| `SE_MCP_TOOLS` | `tudo` (padrão) / `essencial` | `essencial` mostra só as 26 nativas na lista: cerca de 10 mil tokens por conversa, em vez de 38 mil com as do AutoEDM, que continuam ao alcance por `autoedm_chamar`. É a caixa "Lista curta de ferramentas" da janela Configurar IA. O Claude Code não precisa: ele já carrega cada ferramenta só quando usa |
 | `SE_MCP_DATA` | pasta | troca `%LOCALAPPDATA%\SolidEdgeMcp` (logs, capturas e arquivo da API) |
 
 ## Problemas comuns

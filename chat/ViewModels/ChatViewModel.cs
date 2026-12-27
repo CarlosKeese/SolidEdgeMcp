@@ -194,7 +194,7 @@ A IA só recebe as ferramentas do Solid Edge: não abre terminal, não mexe em a
         }
 
         private ToolItem? Find(string id) => id.Length == 0 ? null : Items.OfType<ToolItem>().LastOrDefault(t => t.Id == id);
-        private string TitleOf(string name) => _policy.Info(name) is { } i ? i.Title : ToolPolicy.ShortName(name);
+        private string TitleOf(string name) => name == ClaudeEngine.SearchTool ? "Procurar ferramenta" : _policy.Info(name) is { } i ? i.Title : ToolPolicy.ShortName(name);
 
         private void EndTurn(string? notice)
         {

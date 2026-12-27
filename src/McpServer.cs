@@ -63,9 +63,10 @@ namespace SolidEdgeMcp
 
         private static Guide.GuideState AskGuide() { return Guide.GuideClient.Ask(SolidEdgePid()); }
 
-        /// <summary>Nativas e fixas primeiro, sempre na mesma ordem; depois as do AutoEDM, se a ponte as entregar.</summary>
+        /// <summary>Nativas e fixas primeiro, sempre na mesma ordem; depois as do AutoEDM, se a ponte as entregar e a lista não for a curta.</summary>
         private List<object> ListTools()
         {
+            if (Config.ShortList) return _tools.Values.Select(t => (object)t.Describe()).ToList();
             _autoEdm.Refresh();
             return _tools.Values.Concat(_autoEdm.Current).Select(t => (object)t.Describe()).ToList();
         }
