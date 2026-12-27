@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
+using System.Runtime.InteropServices;
 using System.Threading;
 using SolidEdgeMcp.AutoEdm;
 using SolidEdgeMcp.Com;
@@ -176,11 +176,12 @@ namespace SolidEdgeMcp.Tests
                 using (new Other(Me))
                 {
                     var clock = Stopwatch.StartNew();
-                    Assert.Contains("estado:", Call(s, "autoedm_se_status")); // a barra de status do mod
+                    Assert.Contains("estado:", Call(s, "autoedm_se_status")); // o mod ponte-autoedm até a 0.3.0
                     Assert.Contains("se_captura", Call(s, "autoedm_ferramentas"));
                     Assert.Contains("solid-edge-com", Call(s, "se_guia"));
                     Assert.True(clock.ElapsedMilliseconds < 3000);
                 }
+                Assert.True(Registry.All().Single(t => t.Name == "se_status").NoQueue); // o mod desde a 0.4.0
                 Assert.True(Registry.All().Where(t => t.NoQueue).All(t => !t.CanWrite));
             }
         }
@@ -226,12 +227,20 @@ namespace SolidEdgeMcp.Tests
         }
 
         /// <summary>Faz o papel da Application: a janela dela é que diz o PID.</summary>
-        [System.Runtime.InteropServices.ComVisible(true)]
+        [ComVisible(true)]
         public sealed class FakeApp
         {
             private readonly IntPtr _window;
             public FakeApp(IntPtr window) { _window = window; }
             public int hWnd { get { return _window.ToInt32(); } }
+            public string Name { get { return "Solid Edge"; } }
+            public object ActiveDocument { get; set; }
+        }
+
+        public sealed class FakePart
+        {
+            public string Name { get { return "Placa.par"; } }
+            public int ModelingMode { get { return 1; } }
         }
 
         // PIDs do Windows são múltiplos de 4: estes nunca são de um processo de verdade.
@@ -281,20 +290,79 @@ namespace SolidEdgeMcp.Tests
             }
         }
 
-        // ---------------------------------------------------------------- mod ponte-autoedm (claude_mods, hooks/register.ts, MOTIVOS)
+        // ---------------------------------------------------------------- mod ponte-autoedm 0.4.0 (claude_mods, hooks/register.ts)
+        // Ele lê só o se_status, a cada dois minutos. Falhou aqui: a barra dele quebra, mude lá também.
+
+        /// <summary>O mod fica com a primeira frase da lista que casa; -1 = nenhuma.</summary>
+        private static int First(string[] phrases, string text) { return Array.FindIndex(phrases, text.Contains); }
 
         [Fact]
         public void Frases_que_o_mod_procura()
         {
-            Action<string, string> has = (pattern, text) => Assert.Matches(new Regex(pattern), text);
-            has("Guia MCP do Solid Edge: DESLIGADO", GuideClient.Explain(GuideState.Off));
-            has("A guia MCP não está carregada", GuideClient.Explain(GuideState.NotLoaded));
-            has("a ponte dele não está no ar", AutoEdmBridge.Explain(BridgeState.Off));
-            has("AutoEDM está instalado, mas não está carregado", AutoEdmBridge.Explain(BridgeState.NotLoaded));
-            has("AutoEDM não está instalado", AutoEdmBridge.Explain(BridgeState.NotInstalled));
-            has("ponte do AutoEDM está no ar, mas ocupada", AutoEdmBridge.Explain(BridgeState.Busy));
-            has("ponte do AutoEDM está no ar, mas não respondeu", AutoEdmBridge.Explain(BridgeState.NoAnswer));
-            Assert.Equal("solid-edge", Program.ServerName); Assert.Equal("autoedm_ferramentas", AutoEdmTools.ListTool); Assert.Equal("autoedm_chamar", AutoEdmTools.CallTool);
+            var guide = new[] { "DESLIGADO", "não está carregada", "não respondeu", "não é o Solid Edge" };
+            Assert.Equal(0, First(guide, GuideClient.Explain(GuideState.Off)));
+            Assert.Equal(1, First(guide, GuideClient.Explain(GuideState.NotLoaded)));
+            Assert.Equal(2, First(guide, GuideClient.Explain(GuideState.NoAnswer)));
+            Assert.Equal(3, First(guide, GuideClient.Explain(GuideState.Foreign)));
+            Assert.Equal(-1, First(guide, GuideClient.Explain(GuideState.Read)));
+            Assert.Equal(-1, First(guide, GuideClient.Explain(GuideState.Write)));
+
+            var bridge = new[] { "não está carregado", "mas ocupada", "não respondeu", "não está no ar" };
+            Assert.Equal(0, First(bridge, AutoEdmBridge.Explain(BridgeState.NotLoaded)));
+            Assert.Equal(1, First(bridge, AutoEdmBridge.Explain(BridgeState.Busy)));
+            Assert.Equal(2, First(bridge, AutoEdmBridge.Explain(BridgeState.NoAnswer)));
+            Assert.Equal(3, First(bridge, AutoEdmBridge.Explain(BridgeState.Off)));
+            foreach (var quiet in new[] { BridgeState.Read, BridgeState.Write, BridgeState.NotInstalled }) // nada na barra
+                Assert.Equal(-1, First(bridge, AutoEdmBridge.Explain(quiet)));
+
+            // Solid Edge fechado
+            Assert.Contains("não está aberto", ComErrors.Describe(new COMException("", unchecked((int)0x800401E3))));
+            Assert.Contains("foi fechado", ComErrors.Describe(new COMException("", unchecked((int)0x800706BA))));
+            Assert.Contains("não está mais aberto", Se.NotReached(20, new List<KeyValuePair<int, string>>()));
+
+            Assert.Equal("solid-edge", Program.ServerName);
+        }
+
+        /// <summary>O se_status inteiro, pelo servidor, com a FakeApp no lugar do Solid Edge.</summary>
+        [Fact]
+        public void Campos_do_se_status_que_o_mod_le()
+        {
+            using (var b = new FakeBridge())
+            using (var w = new System.Windows.Forms.Control())
+            {
+                var app = new FakeApp(w.Handle) { ActiveDocument = new FakePart() };
+                using (InstanceRot.Register(Me, app))
+                    try
+                    {
+                        Se.Release(); Config.SePid = Me; Config.DataDir = Path.GetTempPath(); // só para compor o caminho da API
+                        var s = Server(b);
+                        WriteGate.Probe = () => BridgeState.NotLoaded;
+
+                        var r = Status(s);
+                        Assert.Equal(true, r["connected"]); Assert.Equal(true, r["writeAllowed"]);
+                        Assert.Equal(GuideClient.Explain(GuideState.Write), r["guiaMcp"]);
+                        Assert.Equal(AutoEdmBridge.Explain(BridgeState.NotLoaded), r["autoedm"]);
+                        var doc = Json.Obj(r, "activeDocument");
+                        Assert.Equal("Placa.par", doc["name"]);
+                        Assert.Equal("peça (.par)", doc["kind"]); Assert.Equal("síncrono (1)", doc["modelingMode"]); // o mod tira o parêntese do fim
+
+                        FakeGuide.Set(GuideState.Off);
+                        r = Status(s);
+                        Assert.Equal(true, r["connected"]); Assert.Equal(false, r["writeAllowed"]);
+                        Assert.Equal(GuideClient.Explain(GuideState.Off), r["guiaMcp"]);
+                    }
+                    finally { Se.Release(); Config.DataDir = null; }
+                GC.KeepAlive(app);
+            }
+        }
+
+        /// <summary>Como o mod: o texto da resposta tem de ser JSON puro.</summary>
+        private Dictionary<string, object> Status(McpServer s)
+        {
+            var line = Call(s, "se_status").Split('\n').Single(l => l.Contains("\"id\":7"));
+            var result = Json.Obj((Dictionary<string, object>)Json.Parse(line), "result");
+            Assert.Equal(false, result["isError"]);
+            return (Dictionary<string, object>)Json.Parse(Json.Str((Dictionary<string, object>)Json.Arr(result, "content").Single(), "text"));
         }
     }
 

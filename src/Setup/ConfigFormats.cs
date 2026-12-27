@@ -35,7 +35,7 @@ namespace SolidEdgeMcp.Setup
     /// <summary>Um formato de arquivo de configuração. Recebe e devolve o texto inteiro; quem grava é o AiClient.</summary>
     internal abstract class ConfigFormat
     {
-        protected const string Name = Program.ServerName; // o mod ponte-autoedm depende deste nome
+        protected const string Name = Program.ServerName; // o mod ponte-autoedm acha o se_status por este nome
         public abstract ServerEntry Read(string text);
         public abstract string Set(string text, string exe, bool readOnly, bool shortList = false);
         public abstract string Remove(string text);

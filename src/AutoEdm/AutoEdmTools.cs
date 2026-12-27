@@ -14,6 +14,7 @@ namespace SolidEdgeMcp.AutoEdm
     /// </summary>
     internal sealed class AutoEdmTools
     {
+        /// <summary>Última linha do autoedm_se_status recusado, no formato do add-in. Só o mod ponte-autoedm até a 0.3.0 a lê; o atual usa o se_status nativo.</summary>
         private const string OffState = "estado: {\"ponte\":\"desligada\",\"documento\":null,\"tipo\":null,\"ambiente\":null}";
         public const string ListTool = "autoedm_ferramentas";
         public const string CallTool = "autoedm_chamar";
@@ -133,7 +134,7 @@ namespace SolidEdgeMcp.AutoEdm
                     Additive = Json.Bool(s, "additive", false),
                     Idempotent = Json.Bool(s, "idempotent", false),
                     Remote = true,
-                    NoQueue = real == "se_status", // o mod ponte-autoedm pergunta de tempos em tempos e não pode ficar esperando
+                    NoQueue = real == "se_status", // só pergunta estado; o mod ponte-autoedm até a 0.3.0 o chama de tempos em tempos
                     ProgressHandler = (a, progress) => Call(captured, a, progress)
                 });
             }
@@ -170,7 +171,7 @@ namespace SolidEdgeMcp.AutoEdm
                         var no = WriteGate.RemoteRefusal("a ferramenta '" + real + "' do AutoEDM", writes, pid);
                         // Foto de antes: a trava já aceitou e o pedido ainda não saiu. Só lê, e nunca impede o pedido.
                         if (no == null && writes) { check = new Tools.ChangeCheck(pid); check.Before(); }
-                        // Mesma última linha do se_status do add-in: a barra de status (mod ponte-autoedm) lê só ela.
+                        // Mesma última linha do se_status do add-in, para o mod ponte-autoedm até a 0.3.0.
                         return no != null && real == "se_status" ? no + "\n\n" + OffState : no;
                     });
                 result = new ToolResult { Text = r.Text ?? "(a ponte respondeu sem texto)", IsError = !r.Ok, ImageBase64 = r.ImageBase64, ImageMime = r.ImageMime };

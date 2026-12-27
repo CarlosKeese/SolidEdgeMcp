@@ -140,7 +140,7 @@ Pronto quando: instalar, atualizar e desinstalar funcionarem numa conta do Windo
 - **`McpAutoWrite`:** a escolha não migra sozinha. Começar com a escrita liberada é decisão a refazer na guia nova.
 - **Instalar a partir do app do Claude** pode gravar registro e pastas numa cópia que só o app enxerga. O instalador do
   add-in deve ser rodado pelo usuário num terminal, e conferido lá.
-- **Mod `ponte-autoedm`** (repositório `claude_mods`) lê o estado da ponte atual; conferir na fase 3.
+- **Mod `ponte-autoedm`** (repositório `claude_mods`) desde a 0.4.0 lê só o `se_status` nativo; até a 0.3.0 lia o `autoedm_se_status`.
 
 ## Decisões em aberto
 
