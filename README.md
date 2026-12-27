@@ -161,7 +161,9 @@ Cada item de `args` pode ser:
 | `{"$missing":true}` | parâmetro `[opt]` omitido |
 | `{"$nullDispatch":true}` | IDispatch nulo (um `null` cru dá `DISP_E_TYPEMISMATCH`) |
 | `{"$array":"SolidEdgePart.Profile","items":["@h3"]}` | `SAFEARRAY(IDispatch)` **tipado** |
-| `{"$doubleArray":[0,0,0]}` | `SAFEARRAY(double)` |
+| `{"$dispatch":["@h3",null]}` | `SAFEARRAY(IDispatch)` sem tipo, para objetos de tipos diferentes ou nulos (seções e origens da `BlueSurfs.Add`) |
+| `{"$list":[0,{"$doubleArray":[0.01,0]},"@h3"]}` | `SAFEARRAY(VARIANT)`: lista mista, cada item em qualquer forma desta tabela menos `$out` e `$ref` (origens do loft) |
+| `{"$doubleArray":[0,0,0]}`, `{"$intArray":[1,2]}` | `SAFEARRAY(double)`, `SAFEARRAY(int)` |
 | `{"$out":"double[]","size":3}` | `[out]`/`[in,out]` by-ref; o valor volta em `outArgs` |
 | `{"$int":2}`, `{"$double":1}` | força o tipo |
 
