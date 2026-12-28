@@ -90,7 +90,7 @@ powershell -ExecutionPolicy Bypass -File tools\testar-instalador.ps1  # instala 
 | `se_get` | avalia um caminho como `doc.Models.Item(1).Body` | não |
 | `se_call` | chama método/propriedade com marshaling correto | **pode**: anunciada como escrita destrutiva; sem escrita liberada, só `Get*/Is*/Has*/Convert*/Find*/Item` |
 | `se_batch` | executa até 40 operações do `se_call` numa chamada só, o resultado de uma servindo à seguinte ([ver](#lote-de-operações)) | **pode**, como o `se_call`: a trava vale para cada operação |
-| `se_guia` | consulta as [skills do Solid Edge](https://github.com/CarlosKeese/solid-edge-skills): receitas, armadilhas e erros, por assunto ou busca | não |
+| `se_guia` | consulta as [skills do Solid Edge](https://github.com/CarlosKeese/solid-edge-skills), por assunto ou busca. Começa pela `solid-edge-mcp`, que ensina a operar por estas ferramentas; as outras trazem receitas, armadilhas e erros | não |
 | `se_api_search` | busca por regex em toda a API do Solid Edge instalado: assinatura, descrição oficial, biblioteca e as notas medidas da skill sobre o membro; funciona também com ele fechado | não |
 | `se_api_dump` | regera o arquivo que a busca consulta (raro: a busca gera sozinha, uma vez por versão do Solid Edge) | não |
 | `se_hole_table` | HOLES.TXT e bancos `.xlsx` de furos, com as strings exatas que a API aceita | não |
@@ -210,7 +210,7 @@ ativo (peça, chapa ou montagem), medido antes e depois:
 surgiu ou deixou de ser sólido, superfície que não chegou a ser criada, e histórico de desfazer perdido. Uma chamada que deu erro também traz a conferência, porque o SE às vezes muda o
 modelo e lança o erro. Ela só lê e nunca desfaz nada. O que não foi lido sai como `não medido`, nunca como "sem mudança"; desenho e
 soldagem ainda são assim. Custa duas leituras por escrita (cerca de 20 ms cada em peça simples, 90 ms com 50 features); se duas seguidas passarem de 1 s, as próximas
-daquela peça contam só corpos, faces e features.
+daquela peça contam só corpos, faces, features e planos.
 
 Superfícies e corpos de construção também são medidos (faces, área, caixa e se fecharam em sólido):
 
@@ -219,6 +219,9 @@ Superfícies e corpos de construção também são medidos (faces, área, caixa 
 ```
 
 A área é lida até 300 faces somadas; acima disso, como numa malha importada, sai `área não medida`. Uma construção sem corpo (suprimida ou já unida ao sólido) sai como `não respondeu`.
+
+Planos de referência são contados em peça, chapa e montagem (desde a 1.13.0): `planos de referência 6 → 7`. Vale também para a chamada que deu erro e deixou um plano. É só a quantidade, sem aviso: uma
+feature síncrona cria planos internos, e a linha lembra disso.
 
 Em montagem, ela diz que peças entraram, saíram, andaram ou mudaram de situação, e quantas relações há:
 
@@ -371,6 +374,9 @@ Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens ne
 
 ## Histórico
 
+- **1.13.0** — a `se_guia` traz a skill `solid-edge-mcp`: qual ferramenta usar em cada tarefa, a ordem de trabalho, quando pedir a escrita, como ler a conferência e o que fazer em cada
+  erro. As instruções que toda IA recebe ao conectar caíram de 4110 para cerca de 1560 caracteres, com o essencial primeiro: o Claude Code cortava o fim delas.
+  A conferência conta também os planos de referência criados ou apagados.
 - **1.12.0** (27/12/2026) — três ferramentas novas: `se_batch` (várias operações numa chamada só, o resultado de uma servindo à seguinte, parando no primeiro erro ou feature com falha),
   `se_clearance` (peças que invadem, encostam ou quase encostam) e `se_screenshot` (imagem da vista, sem o AutoEDM). A janela Conversar carrega cada ferramenta só quando usa, e os
   outros programas têm a "Lista curta de ferramentas". O `se_call` recebe objetos COM e listas de textos de saída (`{"$out":"dispatch"}`, `{"$out":"string[]"}`). O `se_inspect` ganhou `members: false`, que traz só os valores.

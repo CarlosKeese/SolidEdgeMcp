@@ -58,7 +58,7 @@ programa que comanda o CAD.
 | 5 | `--se-pid`. O Solid Edge registra no Windows também os documentos não salvos, e por eles se chega a cada instância. Falhou com dois abertos em 2026-12-25; corrigido e provado no mesmo dia, só leitura, ver abaixo |
 | 12 | Textos do servidor, da guia e do instalador. As frases do mod `ponte-autoedm` têm teste |
 
-Continuam abertos: 2 (extensão oficial de skills), 6 a 11 e a skill `solid-edge-mcp`. Sem ela, a `se_guia` entrega texto escrito para quem
+Continuam abertos: 2 (extensão oficial de skills) e 6 a 11. A skill `solid-edge-mcp` entrou na 1.13.0 (`PLANO_SKILL_MCP.md`). Antes dela, a `se_guia` só entregava texto escrito para quem
 programa em C#, com uma nota de tradução para as ferramentas.
 
 **Item 5, falha e correção.** Com uma "Peça1" em cada Solid Edge, o registro do Windows (ROT) lista as duas, mas entrega sempre a do
@@ -76,6 +76,8 @@ Vistos no teste de escrita de 2026-12-25, a ajustar:
   com ele livre. O chat não deve ler essa demora como queda da conexão.
 
 ## O que falta na skill
+
+**Feito em 2026-12-28** (`PLANO_SKILL_MCP.md`), com uma diferença: `Instructions.cs` continua escrito à mão, mais curto, e um teste o compara com a skill.
 
 A `solid-edge-com` ensina a **programar** o Solid Edge em C#. As de desenho, malha e molde não citam uma única ferramenta MCP. Uma IA que
 só tem as ferramentas recebe conselho de `ref`/`out` e `dynamic`, que não usa.
@@ -116,8 +118,8 @@ Uma pasta só, `~/.agents/skills`, atende Codex, Gemini CLI e Cursor, segundo a 
 Decisões: a janela fica no próprio `SolidEdgeMcp.exe`, em processo à parte, para uma falha não derrubar o Solid Edge; a cópia se chama
 `.solid-edge.bak`, para não apagar um `.bak` do usuário; o desinstalador chama `--desligar-ias`.
 
-**Ficou de fora:** C8 (o instalador ainda tem a lógica dele para o Claude) e instalar skill em `~/.agents/skills`: a skill `solid-edge-mcp` ainda não
-existe, e a `se_guia` já entrega o conteúdo. O critério da fase, cada cliente chamar `se_status`, só dá para cumprir com o cliente instalado.
+**Ficou de fora:** C8 (o instalador ainda tem a lógica dele para o Claude) e instalar skill em `~/.agents/skills`: a skill `solid-edge-mcp` não existia
+na época, e a `se_guia` já entrega o conteúdo. O critério da fase, cada cliente chamar `se_status`, só dá para cumprir com o cliente instalado.
 
 ## Requisitos: Conversar
 
@@ -270,7 +272,7 @@ e o login quando `--bare` virar padrão. Dois clientes escrevendo juntos já foi
 | Fase | Entrega | Pronto quando |
 |---|---|---|
 | **0** | Provas 1 a 3 (**feita** em 2026-12-24) | Respostas medidas e anotadas aqui |
-| **1** | API: itens 1, 3, 4, 5 e 12 (**feitos** na 1.5.0); faltam o 2 e a skill `solid-edge-mcp` | Testes novos passando; mod e AutoEDM conferidos sem mudança neles |
+| **1** | API: itens 1, 3, 4, 5 e 12 (**feitos** na 1.5.0); skill `solid-edge-mcp` **feita** na 1.13.0; falta o 2 | Testes novos passando; mod e AutoEDM conferidos sem mudança neles |
 | **2** | Botão **Configurar IA** (**construído** e visto no SE; falta testar nos clientes que não estão nesta máquina) | Cada cliente instalado chama `se_status` e lê a skill |
 | **3** | Botão **Conversar** com Claude Code: H1 a H7, S1, S3 e S4 (**construído**; os três critérios provados com o modelo real em 2026-12-25, e depois montagem e desenho; falta o login vencido na janela) | Criar e conferir uma peça pelo chat; negar uma escrita; parar no meio |
 | **4** | Itens 6 a 8 e 10: perfis, captura, desfazer, resultado estruturado | Cada um provado no SE |

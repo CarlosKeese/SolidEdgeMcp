@@ -375,7 +375,7 @@ namespace SolidEdgeMcp.Tests
         public void Indice_traz_todas_as_skills_e_a_origem()
         {
             var t = G.Answer(null, null, null);
-            foreach (var s in new[] { "com", "addin", "draft", "mold", "mesh", "motion" }) Assert.Contains("\nsolid-edge-" + s + " — ", t);
+            foreach (var s in new[] { "com", "mcp", "addin", "draft", "mold", "mesh", "motion" }) Assert.Contains("\nsolid-edge-" + s + " — ", t);
             Assert.Contains("CarlosKeese/solid-edge-skills @ ", t);
             Assert.True(t.Length < 6000, "índice com " + t.Length);
             Assert.Equal(G.Chapters.Count, G.Chapters.Select(c => c.Id).Distinct().Count());
