@@ -18,6 +18,8 @@ namespace SolidEdgeMcp.Tools
         /// <summary>Capítulo maior que isto volta como lista de seções, para não encher a conversa.</summary>
         public const int WholeLimit = 12000;
         private const string ResourceName = "skills.zip";
+        /// <summary>A skill de quem opera pelas ferramentas; as outras foram escritas para quem programa.</summary>
+        internal const string Operate = "solid-edge-mcp";
         private const string Note = "(Skill escrita para quem programa em C#. Com as ferramentas daqui: ler um caminho = se_get; ver assinaturas = se_inspect e "
             + "se_api_search; chamar método ou gravar propriedade = se_call, com {\"$out\":...} no lugar de ref/out e {\"$array\":...} no lugar de array tipado.)";
 
@@ -35,6 +37,12 @@ namespace SolidEdgeMcp.Tools
         public readonly List<Chapter> Chapters = new List<Chapter>();
         /// <summary>Revisão do repositório de onde o texto saiu.</summary>
         public readonly string Source;
+        /// <summary>
+        /// A IA costuma ir direto à busca, sem ler a skill de operação (medido em 2026-12-27: 10 de 12 rodadas). Até ela ser lida,
+        /// a busca começa por este aviso. Há um servidor por programa, então vale para a conversa.
+        /// </summary>
+        private const string ReadFirst = "Ainda não leu como operar por estas ferramentas? Leia antes assunto='" + Operate + "': tem a ferramenta de cada tarefa, um se_batch de furo pronto e o que fazer em cada erro.\n\n";
+        private bool operateRead;
 
         private static readonly Lazy<SkillGuide> Lazy = new Lazy<SkillGuide>(() =>
         {
@@ -64,9 +72,10 @@ namespace SolidEdgeMcp.Tools
             {
                 Name = "se_guia",
                 Title = "Guia do Solid Edge",
-                Description = "Consulta as skills do Solid Edge: receitas medidas, armadilhas e erros da API (peça, montagem, furos, superfícies, desenho, molde, malha, animação). "
+                Description = "Consulta as skills do Solid Edge. Comece por assunto='" + Operate + "': como operar por estas ferramentas (qual usar em cada tarefa, ordem de trabalho, "
+                    + "como conferir, o que fazer em cada erro). As outras são o detalhe: receitas medidas, armadilhas e erros da API (peça, montagem, furos, superfícies, desenho, molde, malha, animação). "
                     + "Sem argumentos, mostra os assuntos. Use ANTES de se_call quando não tiver certeza de como fazer, ou ao receber um erro COM. "
-                    + "Se você já tem a skill solid-edge-com carregada, não precisa desta.",
+                    + "Assunto que você já tem carregado como skill não precisa ser lido aqui.",
                 InputSchema = Schema.Object(
                     "assunto", Schema.Str("Assunto da lista, ex.: 'solid-edge-com/errors'. Assunto longo devolve a lista de seções."),
                     "secao", Schema.Str("Número ou parte do título de uma seção do assunto"),
@@ -78,19 +87,22 @@ namespace SolidEdgeMcp.Tools
 
         public string Answer(string topic, string section, string search)
         {
-            if (!string.IsNullOrWhiteSpace(search)) return Search(search, topic);
+            if (!string.IsNullOrWhiteSpace(search)) return (operateRead ? "" : ReadFirst) + Search(search, topic);
             if (string.IsNullOrWhiteSpace(topic)) return Index();
             var c = Find(topic);
+            if (c.Id == Operate) operateRead = true;
             if (string.IsNullOrWhiteSpace(section))
-                return c.Text.Length <= WholeLimit ? Note + "\n\n" + c.Text
+                return c.Text.Length <= WholeLimit ? NoteFor(c) + c.Text
                      : "'" + c.Id + "' é longo (" + c.Text.Length + " caracteres). Peça uma seção com 'secao':\n" + SectionList(c);
-            return Note + "\n\n" + FindSection(c, section.Trim()).Text;
+            return NoteFor(c) + FindSection(c, section.Trim()).Text;
         }
+
+        private static string NoteFor(Chapter c) { return c.Id == Operate ? "" : Note + "\n\n"; }
 
         private string Index()
         {
             var sb = new StringBuilder("Skills do Solid Edge, de " + Source + ". Peça um assunto com 'assunto' ou procure com 'busca' (em inglês).\n");
-            foreach (var c in Chapters)
+            foreach (var c in Chapters.OrderBy(x => x.Id == Operate ? 0 : 1)) // OrderBy mantém a ordem das outras
                 sb.Append(c.Id.IndexOf('/') < 0 ? "\n" : "  ").Append(c.Id).Append(" — ").Append(c.Title).Append('\n');
             return sb.Append('\n').Append(Note).ToString();
         }
@@ -169,7 +181,7 @@ namespace SolidEdgeMcp.Tools
                 var alone = new Regex(Regex.IsMatch(member, "^(ig|se)[A-Z]") ? @"\b" + Regex.Escape(member) + @"\b" : "`" + Regex.Escape(member) + @"(\(\))?`");
                 bool constant = Regex.IsMatch(member, "^(ig|se)[A-Z]");
                 int found = 0;
-                foreach (var c in Chapters)
+                foreach (var c in Chapters.Where(x => x.Id != Operate)) // ela cita membros como exemplo, não como medida
                     for (int i = 0; i < c.Sections.Count && found < NotesPerMember; i++)
                     {
                         if (c.Sections[i].Text.IndexOf(member, StringComparison.Ordinal) < 0) continue;

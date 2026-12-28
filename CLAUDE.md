@@ -50,6 +50,8 @@ AutoEDM quando a ponte dele está ligada. Uso e ferramentas: `README.md`. Plano 
 - **API** (`src\Com\ApiLibrary.cs`): lê os type libraries da pasta Program do Solid Edge (`REGKIND_NONE`, nada é registrado), nunca só o que o documento aberto alcança.
   Uma linha por membro, `Tipo.Membro(...) -> tipo (method|get|put)`, tabulação e a descrição oficial. Mudou o formato: subir o número em `ApiLibrary.Format`, que faz o arquivo antigo ser refeito.
   As notas da busca saem das skills embutidas (`SkillGuide.Notes`); não depender do SDK gerado em `~/.solid-edge-com`.
+- **Instruções e skill `solid-edge-mcp`:** `src\Instructions.cs` é escrito à mão e curto (2000 caracteres; regras 1 e 2 nos primeiros 512), porque cada programa corta num ponto. O detalhe vai na skill.
+  Mudou nome de ferramenta, argumento, campo ou mensagem de erro: `OperatingSkillTests` acusa se a skill o citava, e a correção é no `solid-edge-skills`. Ela fica fora das notas do `se_api_search`. Plano: `docs/PLANO_SKILL_MCP.md`.
 - **Skills:** `recursos\skills.zip` é gerado por `tools\atualizar-skills.ps1`; correção só no repositório `solid-edge-skills`.
 - O mod `ponte-autoedm` (0.4.0) lê só o `se_status`: campos do JSON, frases de `Explain` e as de Solid Edge fechado. Protegem isso `Campos_do_se_status_que_o_mod_le` e `Frases_que_o_mod_procura`.
   O `OffState` e o `NoQueue` do `autoedm_se_status` ficam: o mod até a 0.3.0 depende deles.
