@@ -202,6 +202,27 @@ Até a 1.9.0, das construções só se contava a quantidade. Provado com o exe c
 
 **Não medido:** tempo com centenas de faces, malha importada, e a leitura com esboço aberto.
 
+### Planos de referência (2026-12-28, ainda sem versão)
+
+Um plano criado ou apagado saía como "sem mudança", também quando a chamada dava erro e deixava o plano. Agora a foto lê `RefPlanes.Count` (peça e chapa) e
+`AsmRefPlanes.Count` (montagem). Provado com o exe compilado no SE 226.00.11.04, em documentos descartáveis:
+
+| Caso | Linha |
+|---|---|
+| `AddParallelByDistance` certo: peça síncrona e ordenada, chapa, montagem | `planos de referência 6 → 7` |
+| Objeto errado no lugar do plano: `E_NOINTERFACE`, mas o plano entra (peça nos dois modos e chapa) | o erro e `planos de referência 7 → 8` |
+| O mesmo erro em montagem | o SE não cria plano nenhum, e a linha diz mesma quantidade |
+| Apagar plano global (peça) e plano de montagem | `planos de referência 9 → 8` |
+| Extrusão em peça síncrona | `features 1 → 2; planos de referência 9 → 13 (a feature pode criar os dela)` |
+
+- **Só na linha, nunca aviso:** a feature síncrona cria planos internos (o bloco novo já tem 6), sem nome e fora da árvore, como o plano local. `Visible`, `Global`,
+  `Status` e `ModelingModeType` não os separam de um esquecido. Por isso a ressalva entre parênteses quando entra feature junto.
+- **Plano local não se apaga:** `Delete` dá `E_INVALIDARG` nos dois modos e na chapa. O global (`Local` = false) se apaga.
+- Trocar o modo da peça também muda a contagem (13 → 9).
+- `se_new_block` não ganhou texto: abre documento novo, e aí as fotos não se comparam. A resumida também conta os planos.
+
+Limite: só a quantidade. Plano que mudou de lugar, ou um que sai e outro que entra na mesma chamada, só aparece se mudar a árvore; a linha diz "na quantidade de planos".
+
 ## Fora do escopo
 
 Medir folga e interferência entre peças, executar várias operações numa chamada e reduzir a lista de ferramentas. São ideias separadas.

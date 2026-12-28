@@ -17,7 +17,7 @@ namespace SolidEdgeMcp.Tools
         internal static int MaxItems = 500;
         private const int Over = 32776, Inconsistent = 32784;           // OccurrenceStatusConstants
         /// <summary>Diz o que não foi olhado: alterar uma peça ou submontagem por dentro não muda nada do que esta foto lê (medido).</summary>
-        private const string Same = "mesmas peças, posições e situações nesta montagem; o interior das peças e submontagens não é medido";
+        private const string Same = "mesmas peças, posições e situações nesta montagem, e mesma quantidade de planos; o interior das peças e submontagens não é medido";
         private const double MovedMm = 0.001, TurnedDeg = 0.001;
 
         private static readonly Dictionary<int, string> RelType = new Dictionary<int, string> // ObjectType
@@ -34,6 +34,7 @@ namespace SolidEdgeMcp.Tools
             var s = new AssemblyShot();
             var occs = Se.Get(doc, "Occurrences"); var rels = Se.Get(doc, "Relations3d");
             s.Parts = ChangeCheck.Count(occs); s.Relations = ChangeCheck.Count(rels);
+            s.Planes = ChangeCheck.CountPlanes(doc, "AsmRefPlanes");
             if (light || s.Parts + s.Relations > MaxItems) return s;
 
             s.Occurrences = new List<OccurrenceShot>();
@@ -89,12 +90,14 @@ namespace SolidEdgeMcp.Tools
         internal static void Compare(string name, AssemblyShot a, AssemblyShot b, ICollection<string> movers, CheckResult r)
         {
             var parts = new List<string>();
+            var planes = ChangeCheck.PlanesChange(a.Planes, b.Planes, false);
             if (a.Occurrences == null || b.Occurrences == null)
             {
                 if (a.Parts != b.Parts) parts.Add("peças " + a.Parts + " → " + b.Parts);
                 if (a.Relations != b.Relations) parts.Add("relações " + a.Relations + " → " + b.Relations);
+                if (planes != null) parts.Add(planes);
                 r.Line = name + ": conferência resumida (montagem grande ou lenta de medir): "
-                       + (parts.Count == 0 ? "mesma quantidade de peças e de relações" : string.Join("; ", parts)) + "; posições e situações não medidas";
+                       + (parts.Count == 0 ? "mesma quantidade de peças, de relações e de planos" : string.Join("; ", parts)) + "; posições e situações não medidas";
                 return;
             }
 
@@ -119,6 +122,7 @@ namespace SolidEdgeMcp.Tools
             if (renamed.Count > 0) parts.Add("nome ou arquivo: " + List(renamed));
             if (a.Relations != b.Relations) parts.Add("relações " + a.Relations + " → " + b.Relations);
             else if (a.Links.Where((x, i) => x.Type != b.Links[i].Type || x.Status != b.Links[i].Status).Any()) parts.Add("relações: mesma quantidade, mudou tipo, ordem ou situação");
+            if (planes != null) parts.Add(planes);
 
             r.Line = name + ": " + (parts.Count == 0 ? Same : string.Join("; ", parts));
 
@@ -166,6 +170,8 @@ namespace SolidEdgeMcp.Tools
     internal sealed class AssemblyShot
     {
         public int Parts, Relations;
+        /// <summary>Planos de referência da própria montagem; null = não lida.</summary>
+        public int? Planes;
         /// <summary>null = foto resumida.</summary>
         public List<OccurrenceShot> Occurrences;
         public List<RelationShot> Links;

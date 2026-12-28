@@ -120,6 +120,7 @@ namespace SolidEdgeMcp.Tools
             }
             s.Bodies = bodies;
             s.Features = features;
+            s.Planes = CountPlanes(doc, "RefPlanes");
             var tree = Optional(() => Se.Get(doc, "DesignEdgebarFeatures"));
             if (s.Light) return;
 
@@ -208,6 +209,12 @@ namespace SolidEdgeMcp.Tools
             return list;
         }
 
+        /// <summary>Só a quantidade: o plano criado pela API pode não ter nome nem entrar na árvore. null = não lida.</summary>
+        internal static int? CountPlanes(object doc, string collection)
+        {
+            return Optional(() => Count(Se.Get(doc, collection))) as int?;
+        }
+
         private static string Unsupported(int type)
         {
             switch (type) // DocumentTypeConstants
@@ -262,14 +269,24 @@ namespace SolidEdgeMcp.Tools
             return r;
         }
 
+        /// <summary>null = lidos e na mesma quantidade. Sem aviso: no ordenado, o plano feito pela API some sozinho na feature seguinte.</summary>
+        /// <param name="newFeature">Medido (SE 226.00.11.04): uma extrusão síncrona soma 3 ou 4 planos internos, que nenhuma propriedade separa de um esquecido.</param>
+        internal static string PlanesChange(int? a, int? b, bool newFeature)
+        {
+            if (!a.HasValue || !b.HasValue) return "planos não medidos";
+            return a == b ? null : "planos de referência " + a + " → " + b + (newFeature && b > a ? " (a feature pode criar os dela)" : "");
+        }
+
         private static void CompareLight(Snapshot a, Snapshot b, CheckResult r)
         {
             var parts = new List<string>();
             if (a.Bodies.Count != b.Bodies.Count) parts.Add("corpos " + a.Bodies.Count + " → " + b.Bodies.Count);
             if (a.Faces != b.Faces) parts.Add("faces " + a.Faces + " → " + b.Faces);
             if (a.Features != b.Features) parts.Add("features " + a.Features + " → " + b.Features);
+            var planes = PlanesChange(a.Planes, b.Planes, b.Features > a.Features);
+            if (planes != null) parts.Add(planes);
             r.Line = b.Name + ": conferência resumida (peça lenta de medir): "
-                   + (parts.Count == 0 ? "mesma quantidade de corpos, faces e features" : string.Join("; ", parts)) + "; volume, construções e falhas não medidos";
+                   + (parts.Count == 0 ? "mesma quantidade de corpos, faces, features e planos" : string.Join("; ", parts)) + "; volume, construções e falhas não medidos";
         }
 
         private static void CompareFull(Snapshot a, Snapshot b, CheckResult r)
@@ -285,8 +302,10 @@ namespace SolidEdgeMcp.Tools
             bool newSurfaces;
             var surfaces = Constructions(a.Constructions, b.Constructions, out newSurfaces);
 
-            if (sameSolid && sameTree && surfaces == null)
-                r.Line = b.Name + ": sem mudança no sólido" + (b.Constructions.Count > 0 ? ", nas construções" : "") + " nem na árvore";
+            var planes = PlanesChange(a.Planes, b.Planes, b.Features > a.Features);
+
+            if (sameSolid && sameTree && surfaces == null && planes == null)
+                r.Line = b.Name + ": sem mudança no sólido" + (b.Constructions.Count > 0 ? ", nas construções" : "") + ", na quantidade de planos nem na árvore";
             else
             {
                 var parts = new List<string>();
@@ -298,6 +317,7 @@ namespace SolidEdgeMcp.Tools
                 parts.Add(a.Features == b.Features ? "features iguais" : "features " + a.Features + " → " + b.Features);
                 if (a.Bodies.Count != b.Bodies.Count) parts.Add("corpos " + a.Bodies.Count + " → " + b.Bodies.Count);
                 if (surfaces != null) parts.Add(surfaces);
+                if (planes != null) parts.Add(planes);
                 if (!treeRead) parts.Add("árvore não medida");
                 else if (a.Tree.Count == b.Tree.Count) { if (!SameTree(a.Tree, b.Tree)) parts.Add("na árvore mudou nome, ordem ou situação de item"); }
                 else if (b.Tree.Count - a.Tree.Count != b.Features - a.Features) parts.Add("itens na árvore " + a.Tree.Count + " → " + b.Tree.Count);
@@ -449,7 +469,7 @@ namespace SolidEdgeMcp.Tools
         /// <summary>Por que não foi medido; null = medido.</summary>
         public string Reason;
         public bool NoDocument;
-        /// <summary>Resumida: só quantidade de corpos, faces e features.</summary>
+        /// <summary>Resumida: só quantidade de corpos, faces, features e planos.</summary>
         public bool Light;
         public long Ms;
         /// <summary>Tempo à espera do documento ativo, fora de Ms.</summary>
@@ -459,6 +479,8 @@ namespace SolidEdgeMcp.Tools
         public List<BodyShot> Bodies = new List<BodyShot>();
         /// <summary>Features dos corpos (Model.Features). A árvore conta também os planos de referência.</summary>
         public int Features;
+        /// <summary>Planos de referência, contando os 3 de origem e os sem nome; null = não lida.</summary>
+        public int? Planes;
         /// <summary>Superfícies e corpos de construção; vazia também na resumida, que não os lê.</summary>
         public List<BodyShot> Constructions = new List<BodyShot>();
         /// <summary>null = não lida.</summary>

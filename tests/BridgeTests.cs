@@ -276,7 +276,7 @@ namespace SolidEdgeMcp.Tests
             using (var b = new FakeBridge { Work = doc.Hole })
             {
                 var r = Call(Server(b.Name), "se_criar_eletrodos");
-                Assert.True(IsError(r)); Assert.Equal("Conferência: Peça2: sem mudança no sólido nem na árvore", Check(r));
+                Assert.True(IsError(r)); Assert.Equal("Conferência: Peça2: sem mudança no sólido, na quantidade de planos nem na árvore", Check(r));
                 b.Drops = true;
                 r = Call(Server(b.Name), "se_criar_eletrodos");
                 Assert.True(IsError(r)); Assert.Contains("PODE ter sido executado", Text(r)); Assert.Contains("faces 6 → 7", Check(r));

@@ -48,7 +48,7 @@ namespace SolidEdgeMcp.Tests
     /// <summary>Conferência em montagem (docs/PLANO_CONFERENCIA.md, fase 2). As situações são as medidas no SE 226.00.11.04.</summary>
     public class AssemblyCheckTests : IDisposable
     {
-        private const string Same = "Asm1: mesmas peças, posições e situações nesta montagem; o interior das peças e submontagens não é medido";
+        private const string Same = "Asm1: mesmas peças, posições e situações nesta montagem, e mesma quantidade de planos; o interior das peças e submontagens não é medido";
         private const int Well = 1, Fixed = 2, Over = 32776;
         private readonly FakeAsm _asm = new FakeAsm();
         private readonly FakeApp _app;
@@ -79,6 +79,16 @@ namespace SolidEdgeMcp.Tests
             var r = Around(() => _asm.Add(4)); Assert.Equal("Asm1: peças 3 → 4 (entrou bloco.par:4)", r.Line); Assert.Empty(r.Warnings);
             Assert.Equal("Asm1: peças 4 → 3 (saiu bloco.par:1)", Around(() => _asm.Occurrences.All.RemoveAt(0)).Line);
             Assert.Equal("Asm1: peças 3 → 3 (entrou bloco.par:5; saiu bloco.par:2)", Around(() => { _asm.Occurrences.All.RemoveAt(0); _asm.Add(5); }).Line);
+        }
+
+        [Fact]
+        public void Plano_da_montagem_que_entra_ou_sai()
+        {
+            var r = Around(() => _asm.Planes.All.Add(4)); Assert.Equal("Asm1: planos de referência 3 → 4", r.Line); Assert.Empty(r.Warnings);
+            AssemblyCheck.MaxItems = 1;
+            Assert.Contains("): planos de referência 4 → 3; posições", Around(() => _asm.Planes.All.RemoveAt(3)).Line);
+            AssemblyCheck.MaxItems = _max; _asm.NoPlanes = new COMException("falhou", unchecked((int)0x80004005));
+            Assert.Equal("Asm1: planos não medidos", Around(() => { }).Line);
         }
 
         [Theory] [InlineData(true)] [InlineData(false)]
@@ -158,7 +168,7 @@ namespace SolidEdgeMcp.Tests
             const string head = "Asm1: conferência resumida (montagem grande ou lenta de medir): ", tail = "; posições e situações não medidas";
             AssemblyCheck.MaxItems = 2; _asm[1].Fail = new InvalidOperationException("não era para ler");
             Assert.Equal(head + "peças 3 → 4; relações 0 → 1" + tail, Around(() => { _asm.Add(4); _asm.Relate(1, 2); }).Line);
-            Assert.Equal(head + "mesma quantidade de peças e de relações" + tail, Around(() => _asm[2].X += 1).Line);
+            Assert.Equal(head + "mesma quantidade de peças, de relações e de planos" + tail, Around(() => _asm[2].X += 1).Line);
             _asm[1].Fail = null; AssemblyCheck.MaxItems = 500; ChangeCheck.SlowMs = -1; Around(() => { });
             Assert.StartsWith(head, Around(() => { }).Line);
         }
