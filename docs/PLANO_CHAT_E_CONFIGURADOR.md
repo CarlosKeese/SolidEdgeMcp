@@ -193,7 +193,7 @@ Edge.exe ── guia MCP (net48) ── clique ──► SolidEdgeMcp.App.exe (n
 |---|---|---|
 | **AutoEDM** | linha do pipe `SolidEdgeMcp.Guia.v1`; contrato `AutoEDM.Bridge.v1` | Não mudar nenhum dos dois. Ferramenta nova dele aparece sozinha no chat |
 | **solid-edge-skills** | é a única fonte do conhecimento | Skill entra aqui por versão fixada, nunca editada aqui |
-| **Mod `ponte-autoedm`** | nome `solid-edge`, `autoedm_se_status`, linha `estado:` e frases de `AutoEdmBridge.Explain` e `GuideClient.Explain` | Teste automático com essas frases antes do item 12 |
+| **Mod `ponte-autoedm`** | desde a 0.4.0: nome `solid-edge`, campos do JSON do `se_status`, frases de `AutoEdmBridge.Explain` e `GuideClient.Explain` e as de Solid Edge fechado. Até a 0.3.0: `autoedm_se_status` e linha `estado:` | Testes `Campos_do_se_status_que_o_mod_le` e `Frases_que_o_mod_procura`. Não tirar a linha `estado:`: ainda há quem use o mod antigo |
 | **Kenatec.com** | baixa o ZIP da última versão no GitHub | Manter o nome do ZIP e um só ZIP principal |
 
 ## Provas antes de construir

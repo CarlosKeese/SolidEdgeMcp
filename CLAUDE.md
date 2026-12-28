@@ -51,5 +51,6 @@ AutoEDM quando a ponte dele está ligada. Uso e ferramentas: `README.md`. Plano 
   Uma linha por membro, `Tipo.Membro(...) -> tipo (method|get|put)`, tabulação e a descrição oficial. Mudou o formato: subir o número em `ApiLibrary.Format`, que faz o arquivo antigo ser refeito.
   As notas da busca saem das skills embutidas (`SkillGuide.Notes`); não depender do SDK gerado em `~/.solid-edge-com`.
 - **Skills:** `recursos\skills.zip` é gerado por `tools\atualizar-skills.ps1`; correção só no repositório `solid-edge-skills`.
-- O mod `ponte-autoedm` procura frases de `Explain`: o teste `Frases_que_o_mod_procura` as protege.
+- O mod `ponte-autoedm` (0.4.0) lê só o `se_status`: campos do JSON, frases de `Explain` e as de Solid Edge fechado. Protegem isso `Campos_do_se_status_que_o_mod_le` e `Frases_que_o_mod_procura`.
+  O `OffState` e o `NoQueue` do `autoedm_se_status` ficam: o mod até a 0.3.0 depende deles.
 - O contrato do pipe é do AutoEDM (`BridgeProtocol.cs`, `BridgeCatalog.cs`). Nenhuma ferramenta dele é compilada aqui.
