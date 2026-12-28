@@ -374,7 +374,7 @@ Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens ne
 
 ## Histórico
 
-- **1.13.0** — a `se_guia` traz a skill `solid-edge-mcp`: qual ferramenta usar em cada tarefa, a ordem de trabalho, quando pedir a escrita, como ler a conferência e o que fazer em cada
+- **1.13.0** (28/12/2026) — a `se_guia` traz a skill `solid-edge-mcp`: qual ferramenta usar em cada tarefa, a ordem de trabalho, quando pedir a escrita, como ler a conferência e o que fazer em cada
   erro. As instruções que toda IA recebe ao conectar caíram de 4110 para cerca de 1560 caracteres, com o essencial primeiro: o Claude Code cortava o fim delas.
   A conferência conta também os planos de referência criados ou apagados.
 - **1.12.0** (27/12/2026) — três ferramentas novas: `se_batch` (várias operações numa chamada só, o resultado de uma servindo à seguinte, parando no primeiro erro ou feature com falha),

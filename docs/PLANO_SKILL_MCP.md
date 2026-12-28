@@ -1,6 +1,6 @@
 # Plano: skill `solid-edge-mcp`, para operar o Solid Edge pelas ferramentas
 
-Item da fase 1 de `PLANO_CHAT_E_CONFIGURADOR.md` ("O que falta na skill"). Escrito em 2026-12-27. **Aprovado em 2026-12-27.** Skill integrada em 2026-12-28 ([PR 13 do `solid-edge-skills`](https://github.com/CarlosKeese/solid-edge-skills/pull/13)) e embutida aqui; servidor pronto como 1.13.0, ainda não publicado. Prova de 60 rodadas abaixo.
+Item da fase 1 de `PLANO_CHAT_E_CONFIGURADOR.md` ("O que falta na skill"). Escrito em 2026-12-27. **Aprovado em 2026-12-27.** Skill integrada em 2026-12-28 ([PR 13 do `solid-edge-skills`](https://github.com/CarlosKeese/solid-edge-skills/pull/13)) e embutida aqui; servidor publicado em 2026-12-28 na [1.13.0](https://github.com/CarlosKeese/SolidEdgeMcp/releases/tag/v1.13.0). Prova de 60 rodadas abaixo.
 
 ## O que foi medido
 
@@ -137,7 +137,7 @@ Média de 3 rodadas por caso. A = hoje sem skills, B = novo sem skills (só `se_
 - **Com o aviso (6 rodadas de furos sem skills, US$ 0,57):** 6 certas, 9,7 chamadas em média (8 a 13), nenhum erro, US$ 0,10. As 6 leram a skill: 4 antes de buscar, sem ver o aviso,
   e as 2 que buscaram antes leram logo depois dele. O ganho vem de ler a skill; o aviso garante a leitura de quem começa pela busca.
 - **Plano sobrando confirmado (2026-12-28):** `AddParallelByDistance` com o objeto errado dá `E_NOINTERFACE` e cria um plano em Z=0 a cada chamada; a conferência da 1.12.0 diz "sem mudança", porque não conta planos.
-  Desde o [PR 31](https://github.com/CarlosKeese/SolidEdgeMcp/pull/31), que sai na 1.13.0, ela conta. Está na tabela de erros da skill; essa linha foi reescrita depois da prova.
+  Desde o [PR 31](https://github.com/CarlosKeese/SolidEdgeMcp/pull/31), na 1.13.0, ela conta. Está na tabela de erros da skill; essa linha foi reescrita depois da prova.
 - Três rodadas por caso é pouco: diferença de uma ou duas chamadas é acaso.
 
 ## Ordem
