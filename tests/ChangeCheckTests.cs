@@ -70,6 +70,9 @@ namespace SolidEdgeMcp.Tests
         public int UndoTransactionCount() { return Undo; }
         public FakeList<FakeModel> Models { get { Reads++; return _models; } }
         public FakeList<FakeConstruction> Constructions { get; } = new FakeList<FakeConstruction>();
+        public FakeList<int> Planes = new FakeList<int> { All = { 1, 2, 3 } }; public Exception NoPlanes;
+        public FakeList<int> RefPlanes { get { if (NoPlanes != null) throw NoPlanes; return Planes; } }
+        public FakeList<int> AsmRefPlanes { get { return RefPlanes; } }
         public FakeList<FakeFeature> DesignEdgebarFeatures { get; } = new FakeList<FakeFeature>();
         private readonly FakeList<FakeModel> _models = new FakeList<FakeModel>();
 
@@ -138,7 +141,7 @@ namespace SolidEdgeMcp.Tests
         public void Nada_mudou()
         {
             var r = Around(() => { });
-            Assert.Equal("Peça2: sem mudança no sólido nem na árvore", r.Line); Assert.Empty(r.Warnings);
+            Assert.Equal("Peça2: sem mudança no sólido, na quantidade de planos nem na árvore", r.Line); Assert.Empty(r.Warnings);
         }
 
         [Fact]
@@ -159,6 +162,30 @@ namespace SolidEdgeMcp.Tests
         {
             var r = Around(() => _doc.DesignEdgebarFeatures.All.Add(new FakeFeature { Name = "Plano 4" }));
             Assert.Equal("Peça2: volume igual; faces iguais; caixa igual; features iguais; itens na árvore 2 → 3", r.Line); Assert.Empty(r.Warnings);
+        }
+
+        [Fact]
+        public void Plano_que_entra_ou_sai_e_dito_mesmo_fora_da_arvore()
+        {
+            const string same = "Peça2: volume igual; faces iguais; caixa igual; features iguais; ";
+            var r = Around(() => _doc.Planes.All.Add(4)); Assert.Equal(same + "planos de referência 3 → 4", r.Line); Assert.Empty(r.Warnings);
+            r = Around(() => _doc.Planes.All.RemoveAt(3)); Assert.Equal(same + "planos de referência 4 → 3", r.Line); Assert.Empty(r.Warnings);
+        }
+
+        [Fact]
+        public void Planos_internos_de_uma_feature_nova_vem_com_a_ressalva()
+        {
+            Assert.EndsWith("features 1 → 2; planos de referência 3 → 7 (a feature pode criar os dela)", Around(() => { _doc.Hole(); _doc.Planes.All.AddRange(new[] { 4, 5, 6, 7 }); }).Line);
+            Assert.EndsWith("features 2 → 3; planos de referência 7 → 6", Around(() => { _doc.Hole(); _doc.Planes.All.RemoveAt(6); }).Line);
+        }
+
+        [Fact]
+        public void Planos_que_nao_se_leram_nao_derrubam_a_foto_nem_passam_por_sem_mudanca()
+        {
+            var fail = new COMException("falhou", unchecked((int)0x80004005));
+            var r = Around(() => { _doc.Hole(); _doc.NoPlanes = fail; });
+            Assert.Contains("faces 6 → 7", r.Line); Assert.EndsWith("; planos não medidos", r.Line); Assert.Empty(r.Warnings);
+            r = Around(() => { }); Assert.EndsWith("; planos não medidos", r.Line); Assert.DoesNotContain("sem mudança", r.Line);
         }
 
         [Fact]
@@ -248,7 +275,7 @@ namespace SolidEdgeMcp.Tests
         public void Superficie_alterada_nunca_passa_por_sem_mudanca()
         {
             var s = Surface().Sheet;
-            Assert.Equal("Peça2: sem mudança no sólido, nas construções nem na árvore", Around(() => { }).Line);
+            Assert.Equal("Peça2: sem mudança no sólido, nas construções, na quantidade de planos nem na árvore", Around(() => { }).Line);
             Assert.Equal(SameSolid + "construções mudaram (área 300 → 250 mm², −50)", Around(() => s.All.All[0].Area = 5e-5).Line);
             Assert.Equal(SameSolid + "construções mudaram (faces 3 → 4; área 250 → 350 mm², +100)", Around(() => s.Add(1e-4)).Line);
             Assert.Equal(SameSolid + "construções mudaram (forma, posição ou ordem)", Around(() => s.Z = 0.005).Line);
@@ -378,6 +405,7 @@ namespace SolidEdgeMcp.Tests
             var r = Around(_doc.Hole);
             Assert.Equal("Peça2: conferência resumida (peça lenta de medir): faces 6 → 7; features 1 → 2; volume, construções e falhas não medidos", r.Line);
             Assert.DoesNotContain("sem mudança", Around(() => { }).Line);
+            Assert.Contains("): planos de referência 3 → 4; volume", Around(() => _doc.Planes.All.Add(4)).Line);
         }
 
         // ---------------------------------------------------------------- pelo servidor
@@ -418,6 +446,13 @@ namespace SolidEdgeMcp.Tests
             var r = SeCall("CreateAndFail", _doc.Hole);
             Assert.True((bool)r["isError"]); Assert.StartsWith("Erro: ", Text(r)); Assert.Contains("quebrou no meio", Text(r));
             Assert.Contains("\nConferência: Peça2: volume 40000 → 39214,6 mm³", Text(r));
+        }
+
+        [Fact]
+        public void Erro_que_deixa_um_plano_diz_que_ele_ficou()
+        {
+            var r = SeCall("CreateAndFail", () => _doc.Planes.All.Add(4));
+            Assert.True((bool)r["isError"]); Assert.StartsWith("Erro: ", Text(r)); Assert.EndsWith("; planos de referência 3 → 4", Text(r));
         }
 
         [Fact]
