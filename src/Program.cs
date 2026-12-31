@@ -16,7 +16,7 @@ namespace SolidEdgeMcp
     internal static class Program
     {
         public const string ServerName = "solid-edge";
-        public const string ServerVersion = "1.13.1";
+        public const string ServerVersion = "1.13.2";
 
         private static int _msgCount;
 

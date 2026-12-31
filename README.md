@@ -374,6 +374,8 @@ Solid Edge é marca da Siemens; este projeto não tem ligação com a Siemens ne
 
 ## Histórico
 
+- **1.13.2** (31/12/2026) — o `flipAxial` do `se_relate` funciona: antes ele trocava um argumento que o Solid Edge ignora; agora inverte o sentido da peça no eixo e confere.
+  Os avisos dizem quanto a peça girou e andou. A `se_guia` traz o sentido certo de `NormalsAligned` no encosto, no nivelamento e no eixo.
 - **1.13.1** (30/12/2026) — a `se_guia` e as notas do `se_api_search` trazem o que foi medido em 29 e 30/12: roscas de tubo (NPT, R, G) com o tamanho certo e a rosca
   visível, ponta de broca, grupos na árvore, peça com dois corpos, peça dentro de submontagem e o histórico de desfazer. Nenhuma ferramenta mudou.
 - **1.13.0** (28/12/2026) — a `se_guia` traz a skill `solid-edge-mcp`: qual ferramenta usar em cada tarefa, a ordem de trabalho, quando pedir a escrita, como ler a conferência e o que fazer em cada
