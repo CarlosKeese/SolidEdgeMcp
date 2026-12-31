@@ -10,7 +10,7 @@
     <RootNamespace>SolidEdgeMcp.Chat</RootNamespace>
     <AssemblyName>SolidEdgeMcp.Chat</AssemblyName>
     <StartupObject>SolidEdgeMcp.Chat.EntryPoint</StartupObject>
-    <Version>1.13.1</Version>
+    <Version>1.13.2</Version>
     <DebugType>none</DebugType>
     <SatelliteResourceLanguages>pt-BR</SatelliteResourceLanguages>
   </PropertyGroup>
