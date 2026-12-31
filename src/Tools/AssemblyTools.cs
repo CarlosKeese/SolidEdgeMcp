@@ -381,8 +381,8 @@ namespace SolidEdgeMcp.Tools
                 { "moved_mm", Se.R(moved, 4) }, { "rotated_deg", Se.R(turned, 3) },
                 { "notes", notes }
             };
-            if (turned > 1 && flip) notes.Add("A ocorrência 1 girou " + Se.R(turned, 1) + "° (flipAxial pedido).");
-            else if (turned > 1 && kind == "axial") warn.Add("A ocorrência 1 GIROU " + Se.R(turned, 1) + "° para alinhar os eixos. Se ficou no sentido errado, apague a relação (se_call <handle> Delete) e refaça com flipAxial.");
+            if (turned > 1 && flip) notes.Add("A ocorrência 1 girou " + Se.R(turned, 1) + "° e andou " + Se.R(moved, 3) + " mm (flipAxial pedido). A posição ao longo do eixo continua livre: confira.");
+            else if (turned > 1 && kind == "axial") warn.Add("A ocorrência 1 GIROU " + Se.R(turned, 1) + "° (pode ser só em torno do próprio eixo). Se ficou no sentido errado, apague a relação (se_call <handle> Delete) e refaça com flipAxial.");
             else if (turned > 1) warn.Add("A ocorrência 1 GIROU " + Se.R(turned, 1) + "°. Se virou 180°, o tipo está trocado (contact↔flush). Apague a relação (se_call <handle> Delete) e refaça.");
             else if (moved > 0.01) warn.Add("A ocorrência 1 andou " + Se.R(moved, 3) + " mm — confira se era o esperado (offset/sinal).");
             var st = Se.ToInt(Se.TryGet(rel, "DetailedStatus"), -1);
