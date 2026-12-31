@@ -12,10 +12,12 @@ namespace SolidEdgeMcp.Tools
     ///  1. Occurrences.AddByFilename FIXA cada ocorrência (GroundRelation3d automática). Com tudo fixo,
     ///     relações nascem "Status 1" mas DetailedStatus 4 (entre fixas) e não governam nada.
     ///  2. AddPlanar: NormalsAligned = TRUE para ENCOSTO (faces opostas), FALSE para NIVELAMENTO.
-    ///     Ao contrário da leitura intuitiva — com o valor trocado a peça vira 180°.
+    ///     Ao contrário da leitura intuitiva — com o valor trocado a peça vira 180°. A PROPRIEDADE da relação não é invertida.
     ///  3. ConstrainingPoint1/2 precisam estar SOBRE as faces (coordenadas da montagem, metros).
     ///     (0,0,0) fora da face deixa a ocorrência sobredefinida (32776) e a relação insatisfeita (5).
     ///  4. AddPlanar com plano de referência devolve E_INVALIDARG mas CRIA uma relação oculta.
+    ///  5. AddAxial IGNORA o NormalsAligned: a peça mantém o sentido que tinha. Quem escolhe é AxialRelation3d.Orientation
+    ///     (SE 2026, 2026-12-31).
     /// </summary>
     internal static class AssemblyTools
     {
@@ -58,7 +60,7 @@ namespace SolidEdgeMcp.Tools
                                             "occurrence2!", Schema.Str("Ocorrência de referência. " + occHelp),
                                             "face2!", Schema.Str("Handle da face (de se_occurrence_faces da ocorrência 2)"),
                                             "offset_mm", Schema.Num("Offset (planar), no sentido da normal da face 1: negativo AVANÇA a face 1 para fora da peça dela, positivo recua. Em contact, positivo abre folga e negativo interpenetra."),
-                                            "flipAxial", Schema.Bool("Axial com NormalsAligned=false (só se a peça virar com o padrão)")),
+                                            "flipAxial", Schema.Bool("Só axial: põe a ocorrência 1 no sentido contrário ao que ela já tem (gira 180°). Sem isto, ela mantém o sentido.")),
                 Handler = Relate
             };
             yield return new ToolDef
@@ -321,6 +323,8 @@ namespace SolidEdgeMcp.Tools
             var before = Frame(occ1);
             ChangeCheck.Movers = new[] { OccName(occ1) };
             var notes = new List<string>();
+            var warn = new List<string>();
+            bool flip = kind == "axial" && Json.Bool(a, "flipAxial", false);
 
             object r1, r2;
             try { r1 = Se.Call(asm, "CreateReference", occ1, face1); r2 = Se.Call(asm, "CreateReference", occ2, face2); }
@@ -332,9 +336,17 @@ namespace SolidEdgeMcp.Tools
             object rel;
             if (kind == "axial")
             {
-                bool aligned = !Json.Bool(a, "flipAxial", false);
-                rel = Se.Call(rels, "AddAxial", r1, r2, aligned);
-                notes.Add("AddAxial(NormalsAligned=" + aligned + ")");
+                rel = Se.Call(rels, "AddAxial", r1, r2, true);   // o último argumento não tem efeito
+                notes.Add("AddAxial: a peça mantém o sentido que tinha");
+                if (flip)
+                {
+                    // A relação já existe: falha aqui vira aviso, para a resposta trazer o handle dela.
+                    try { notes.Add("Orientation = " + FlipAxial(rel) + " (flipAxial: sentido invertido)"); }
+                    catch (Exception ex)
+                    {
+                        warn.Add("flipAxial NÃO foi aplicado (" + (ex is SeToolException ? ex.Message : ComErrors.Describe(ex)) + "). A relação axial foi criada; confira o sentido da peça.");
+                    }
+                }
             }
             else
             {
@@ -369,8 +381,9 @@ namespace SolidEdgeMcp.Tools
                 { "moved_mm", Se.R(moved, 4) }, { "rotated_deg", Se.R(turned, 3) },
                 { "notes", notes }
             };
-            var warn = new List<string>();
-            if (turned > 1) warn.Add("A ocorrência 1 GIROU " + Se.R(turned, 1) + "°. Se virou 180°, o tipo está trocado (contact↔flush) ou, em axial, use flipAxial. Apague a relação (se_call <handle> Delete) e refaça.");
+            if (turned > 1 && flip) notes.Add("A ocorrência 1 girou " + Se.R(turned, 1) + "° e andou " + Se.R(moved, 3) + " mm (flipAxial pedido). A posição ao longo do eixo continua livre: confira.");
+            else if (turned > 1 && kind == "axial") warn.Add("A ocorrência 1 GIROU " + Se.R(turned, 1) + "° (pode ser só em torno do próprio eixo). Se ficou no sentido errado, apague a relação (se_call <handle> Delete) e refaça com flipAxial.");
+            else if (turned > 1) warn.Add("A ocorrência 1 GIROU " + Se.R(turned, 1) + "°. Se virou 180°, o tipo está trocado (contact↔flush). Apague a relação (se_call <handle> Delete) e refaça.");
             else if (moved > 0.01) warn.Add("A ocorrência 1 andou " + Se.R(moved, 3) + " mm — confira se era o esperado (offset/sinal).");
             var st = Se.ToInt(Se.TryGet(rel, "DetailedStatus"), -1);
             if (st == 4) warn.Add("Relação entre peças FIXAS: não governa nada. Rode se_unground mantendo só a peça-base fixa.");
@@ -378,6 +391,34 @@ namespace SolidEdgeMcp.Tools
             if (Se.ToInt(Se.TryGet(occ1, "Status"), 0) == 32776) warn.Add("Ocorrência 1 SOBREDEFINIDA: há relações redundantes/conflitantes — veja se_relations.");
             if (warn.Count > 0) r["warnings"] = warn;
             return r;
+        }
+
+        /// <summary>
+        /// Inverte o sentido de uma relação axial recém-criada e devolve o Orientation gravado (1 = alinhado, 2 = oposto).
+        /// O vetor do eixo não aponta "para fora" da peça; só vale comparar os dois da própria relação.
+        /// </summary>
+        internal static int FlipAxial(object rel)
+        {
+            double before = AxisDot(rel);
+            int orientation = before > 0 ? 2 : 1;
+            Se.Set(rel, "Orientation", orientation);
+            if (AxisDot(rel) * before > 0) throw new SeToolException("o Solid Edge aceitou Orientation = " + orientation + ", mas o eixo não inverteu");
+            return orientation;
+        }
+
+        private static double AxisDot(object rel)
+        {
+            var v1 = AxisVector(rel, "GetGeometry1"); var v2 = AxisVector(rel, "GetGeometry2");
+            double dot = v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2];
+            if (Math.Abs(dot) < 0.5) throw new SeToolException("os eixos não ficaram paralelos");
+            return dot;
+        }
+
+        private static double[] AxisVector(object rel, string getter)
+        {
+            var args = new object[] { 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 };   // tipo, ponto (3), vetor (3)
+            Se.Invoke(rel, getter, BindingFlags.InvokeMethod, args, new[] { true, true, true, true, true, true, true });
+            return new[] { Convert.ToDouble(args[4]), Convert.ToDouble(args[5]), Convert.ToDouble(args[6]) };
         }
 
         private static object Relations(Dictionary<string, object> a)
